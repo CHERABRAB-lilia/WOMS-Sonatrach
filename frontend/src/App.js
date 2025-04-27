@@ -3,15 +3,10 @@ import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import LoginPage from "./Pages/login"; // Assuming it's inside src
 import Projet from "./Pages/Projet";
 import Dashboard from "./Pages/Dashboard";
-import Connexion from './Pages/Connexion';
-import Projets_1 from './Pages/Projets_1';
-import Projets_2 from './Pages/Projets_2';
-import Rapports from './Pages/Rapports';
-
-
-
-
-
+import Connexion from "./Pages/Connexion";
+import Projets_1 from "./Pages/Projets_1";
+import Projets_2 from "./Pages/Projets_2";
+import Rapports from "./Pages/Rapports";
 
 function App() {
   return (

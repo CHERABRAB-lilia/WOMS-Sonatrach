@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 
 
@@ -12,6 +13,7 @@ class Utilisateur(models.Model):
     email = models.EmailField(unique=True)
     mdp = models.CharField(max_length=128)
     role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+
 
 
 class ProjetForage(models.Model):
@@ -30,7 +32,7 @@ class ProjetForage(models.Model):
     nom_projet = models.CharField(max_length=100)
     lieu = models.CharField(max_length=100)
     nom_puit = models.CharField(max_length=100)
-    date_projet = models.DateField(auto_now_add=True) # the date of the creation 
+    date_projet = models.DateField(default=timezone.now) # the date of the creation 
     status = models.CharField(
         max_length=10,
         choices=STATUS_CHOICES,
@@ -46,8 +48,8 @@ class Prevision(models.Model):
 #in each prevision we have a lot of operations each has cost and time
 class Operation(models.Model):
     prevision = models.ForeignKey(Prevision, on_delete=models.CASCADE, related_name='operations')
-    nom_operation = models.CharField(max_length=100)
-    phase = models.CharField(max_length=100)
+    nom_operation = models.CharField(max_length=1000)
+    phase = models.CharField(max_length=1000)
     cout_operation_prev = models.DecimalField(max_digits=20, decimal_places=4)
     temps_operation_prev = models.IntegerField()
     cout_operation_actual = models.DecimalField(max_digits=20, decimal_places=4,null=True, blank=True)
@@ -60,8 +62,8 @@ class Rapport(models.Model):
     utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, limit_choices_to={'role': 'ingenieur'})
     forage_projet = models.ForeignKey(ProjetForage, on_delete=models.CASCADE) # related to one project
     date_creation = models.DateField(auto_now_add=True)
-    phase = models.CharField(max_length=100)
-    operation = models.CharField(max_length=100)
+    phase = models.CharField(max_length=1000)
+    operation = models.CharField(max_length=1000)
     profondeur = models.FloatField(null=True, blank=True) #to allow null 
     cout = models.DecimalField(max_digits=12, decimal_places=2)
     jour_actuel = models.IntegerField()

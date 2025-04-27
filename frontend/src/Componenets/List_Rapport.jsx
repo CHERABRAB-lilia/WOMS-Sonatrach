@@ -3,18 +3,40 @@ import { FaSearch, FaFileExcel, FaUpload } from "react-icons/fa";
 import excelIcon from "../Images/Excel.svg";
 import plusIcon from "../Images/Plus.svg";
 import searchIcon from "../Images/Search.svg";
+import Pop_Up_1_Rapport from "./Pop_Up_1_Rapport";
+import axios from "axios";
 
 const Rapports = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [showPopup, setShowPopup] = useState(false);
 
   const projets = [
-    { nom: "DRILLING 12\"1/4 SECTION", dateDebut: "6 juillet 2024", rapport: "rapport1.xlsx" },
-    { nom: "RIG UP WELL HEAD AND BOP", dateDebut: "5 juillet 2024", rapport: "rapport2.xlsx" },
+    {
+      nom: 'DRILLING 12"1/4 SECTION',
+      dateDebut: "6 juillet 2024",
+      rapport: "rapport1.xlsx",
+    },
+    {
+      nom: "RIG UP WELL HEAD AND BOP",
+      dateDebut: "5 juillet 2024",
+      rapport: "rapport2.xlsx",
+    },
     { nom: "LOGGING", dateDebut: "4 juillet 2024", rapport: "rapport3.xlsx" },
-    { nom: "POOH DRILL STRING 16\" TO SURFACE", dateDebut: "3 juillet 2024", rapport: "rapport4.xlsx" },
-    { nom: "SHORT TRIP TO 1720 ft", dateDebut: "2 juillet 2024", rapport: "rapport5.xlsx" },
-    { nom: "Drilling section 16\"", dateDebut: "1 juillet 2024", rapport: "rapport6.xlsx" },
+    {
+      nom: 'POOH DRILL STRING 16" TO SURFACE',
+      dateDebut: "3 juillet 2024",
+      rapport: "rapport4.xlsx",
+    },
+    {
+      nom: "SHORT TRIP TO 1720 ft",
+      dateDebut: "2 juillet 2024",
+      rapport: "rapport5.xlsx",
+    },
+    {
+      nom: 'Drilling section 16"',
+      dateDebut: "1 juillet 2024",
+      rapport: "rapport6.xlsx",
+    },
   ];
 
   const handleExcelClick = (rapport) => {
@@ -96,6 +118,11 @@ const Rapports = () => {
             </button>
           </div>
         </div>
+      )}
+
+      {/* Popup */}
+      {showPopup && (
+        <Pop_Up_1_Rapport onClose={() => setShowPopup(false)} /> // Pass the `onClose` function to close the popup
       )}
     </div>
   );

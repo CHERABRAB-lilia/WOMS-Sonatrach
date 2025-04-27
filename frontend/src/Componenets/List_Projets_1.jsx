@@ -1,34 +1,50 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import plusIcon from '../Images/Plus.svg';
-import searchIcon from '../Images/Search.svg';
-import PopUp1Projet from '../Componenets/Pop_Up_1_Projet';
-
-const projets = [
-  { nom: 'Projet Sahara', lieu: 'Hassi Messaoud', puit: 'PM-101', dateDebut: '2024-05-01', status: 'en cours' },
-  { nom: 'Projet Nord', lieu: 'Oran', puit: 'ON-202', dateDebut: '2024-04-10', status: 'termine' },
-  { nom: 'Projet Sud', lieu: 'Illizi', puit: 'IL-330', dateDebut: '2024-02-20', status: 'suspendu' },
-];
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import axios from "axios"; // Make sure axios is imported
+import plusIcon from "../Images/Plus.svg";
+import searchIcon from "../Images/Search.svg";
+import PopUp1Projet from "../Componenets/Pop_Up_1_Projet";
 
 export default function ListProjets1() {
+  // All hooks must be inside the component function
   const [showPopup, setShowPopup] = useState(false);
+  const [projets, setProjets] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const navigate = useNavigate();
+
+  // useEffect must be inside the component
+  useEffect(() => {
+    const fetchProjets = async () => {
+      try {
+        const response = await axios.get("http://127.0.0.1:8000/api/projets/");
+        setProjets(response.data);
+      } catch (err) {
+        setError(err.message);
+        console.error("Error fetching projects:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProjets();
+  }, []);
 
   const getStatusStyle = (status) => {
     switch (status) {
-      case 'en cours':
-        return { color: '#0867C6', text: 'En cours', bgColor: '#EDF5FE' };
-      case 'termine':
-        return { color: '#009819', text: 'Terminé', bgColor: '#EDFEF0' };
-      case 'suspendu':
-        return { color: '#C60808', text: 'Suspendu', bgColor: '#FEEDED' };
+      case "en_cours":
+        return { color: "#0867C6", text: "En cours", bgColor: "#EDF5FE" };
+      case "termine":
+        return { color: "#009819", text: "Terminé", bgColor: "#EDFEF0" };
+      case "suspendu":
+        return { color: "#C60808", text: "Suspendu", bgColor: "#FEEDED" };
       default:
-        return { color: 'gray', text: 'Indéfini', bgColor: 'bg-gray-100' };
+        return { color: "gray", text: "Indéfini", bgColor: "bg-gray-100" };
     }
   };
 
   const handleProjetClick = (projet) => {
-    navigate(`/rapport/${projet.nom}`, { state: projet });
+    navigate(`/rapport/${projet.id}`, { state: projet });
   };
 
   return (
@@ -70,28 +86,53 @@ export default function ListProjets1() {
         <div className="px-14">Status</div>
       </div>
 
-      {projets.map((projet, index) => {
-        const { color, text, bgColor } = getStatusStyle(projet.status);
+      {loading ? (
+        <div className="flex justify-center py-8">
+          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-orange-500"></div>
+        </div>
+      ) : error ? (
+        <div className="text-red-500 text-center py-4">
+          Error loading projects: {error}
+        </div>
+      ) : projets.length === 0 ? (
+        <div className="text-gray-500 text-center py-4">
+          No projects found. Create your first project!
+        </div>
+      ) : (
+        projets.map((projet) => {
+          const { color, text, bgColor } = getStatusStyle(projet.status);
 
-        return (
-          <div
-            key={index}
-            className="grid grid-cols-5 bg-white py-3 shadow-sm border-b border-gray-100 cursor-pointer hover:bg-gray-50"
-            onClick={() => handleProjetClick(projet)}
-          >
-            <div className="px-14">{projet.nom}</div>
-            <div className="px-14">{projet.lieu}</div>
-            <div className="px-14">{projet.puit}</div>
-            <div className="px-14">{projet.dateDebut}</div>
-            <div className="px-10 flex items-center justify-center h-full">
-              <div className="flex items-center justify-center w-32 py-1 rounded-xl" style={{ backgroundColor: bgColor }}>
-                <div className="w-2 h-2 rounded-full mr-2" style={{ backgroundColor: color }} />
-                <span className="text-sm font-medium" style={{ color: color }}>{text}</span>
+          return (
+            <div
+              key={projet.id}
+              className="grid grid-cols-5 bg-white py-3 shadow-sm border-b border-gray-100 cursor-pointer hover:bg-gray-50"
+              onClick={() => handleProjetClick(projet)}
+            >
+              <div className="px-14">{projet.nom}</div>
+              <div className="px-14">{projet.lieu}</div>
+              <div className="px-14">{projet.puit}</div>
+              <div className="px-14">{projet.dateDebut}</div>
+              <div className="px-10 flex items-center justify-center h-full">
+                <div
+                  className="flex items-center justify-center w-32 py-1 rounded-xl"
+                  style={{ backgroundColor: bgColor }}
+                >
+                  <div
+                    className="w-2 h-2 rounded-full mr-2"
+                    style={{ backgroundColor: color }}
+                  />
+                  <span
+                    className="text-sm font-medium"
+                    style={{ color: color }}
+                  >
+                    {text}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })
+      )}
     </div>
   );
 }

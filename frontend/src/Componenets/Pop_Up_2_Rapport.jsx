@@ -1,6 +1,6 @@
-import React from 'react';
-import annulerIcon from '../Images/Annuler.svg'; // Icône Annuler
-import valideIcon from '../Images/Valide.svg';  // Icône Valide
+import React from "react";
+import annulerIcon from "../Images/Annuler.svg"; // Icône Annuler
+import valideIcon from "../Images/Valide.svg"; // Icône Valide
 
 export default function Pop_Up_2_Rapport({ onClose }) {
   return (
@@ -19,12 +19,10 @@ export default function Pop_Up_2_Rapport({ onClose }) {
 
         {/* Centering the text and icon horizontally and vertically */}
         <div className="flex flex-col  items-center h-full">
-          <h2 className="font-bold text-lg text-gray-700 mt-20 mb-20">Rapport importé avec succès</h2>
-          <img
-            src={valideIcon}
-            alt="Valide"
-            className="w-16 h-16"
-          />
+          <h2 className="font-bold text-lg text-gray-700 mt-20 mb-20">
+            Rapport importé avec succès
+          </h2>
+          <img src={valideIcon} alt="Valide" className="w-16 h-16" />
         </div>
       </div>
     </div>

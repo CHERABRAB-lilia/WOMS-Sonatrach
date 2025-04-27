@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 
 // Login.jsx
 const Login = ({ onLogin, logoHidden = false }) => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -13,7 +13,7 @@ const Login = ({ onLogin, logoHidden = false }) => {
   return (
     <div className="w-full max-w-md">
       <h1 className="text-3xl font-bold text-center mb-8">Bienvenue</h1>
-      
+
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
           <input
@@ -25,7 +25,7 @@ const Login = ({ onLogin, logoHidden = false }) => {
             required
           />
         </div>
-        
+
         <div>
           <input
             type="password"
@@ -36,7 +36,7 @@ const Login = ({ onLogin, logoHidden = false }) => {
             required
           />
         </div>
-        
+
         <button
           type="submit"
           className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-medium rounded-md transition duration-300"

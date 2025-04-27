@@ -1,13 +1,15 @@
-import React, { useState, useRef } from 'react';
-import annulerIcon from '../Images/Annuler.svg';
-import excelIcon from '../Images/Excel.svg';
-import Pop_Up_2_Rapport from './Pop_Up_2_Rapport'; 
+import React, { useState, useRef } from "react";
+import annulerIcon from "../Images/Annuler.svg";
+import excelIcon from "../Images/Excel.svg";
+import Pop_Up_2_Rapport from "./Pop_Up_2_Rapport";
+import axios from "axios";
 
 export default function Pop_Up_1_Rapport({ onClose }) {
-  const [fileName, setFileName] = useState('');
-  const [problem, setProblem] = useState('');
-  const [solution, setSolution] = useState('');
+  const [fileName, setFileName] = useState("");
+  const [problem, setProblem] = useState("");
+  const [solution, setSolution] = useState("");
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
+  const [importStatus, setImportStatus] = useState(""); // To track import status
   const fileInputRef = useRef(null);
 
   // Clique sur "Importer un rapport" (texte souligné)
@@ -20,16 +22,36 @@ export default function Pop_Up_1_Rapport({ onClose }) {
     const file = event.target.files[0];
     if (file) {
       setFileName(file.name); // Affiche juste le nom
-      // PAS de changement de popup ici
+      setImportStatus(""); // Reset any previous import status
     }
   };
 
   // Clique sur le bouton orange "Importer"
-  const handleImporterButton = () => {
+  const handleImporterButton = async () => {
     if (fileName) {
-      setShowSuccessPopup(true); // On passe à Pop_Up_2
+      // Upload file to backend and wait for response
+      const formData = new FormData();
+      const file = fileInputRef.current.files[0];
+      formData.append("file", file);
+
+      try {
+        // Send the file to the backend
+        const response = await axios.post(
+          "http://localhost:8000/api/import-excel/",
+          formData,
+          { headers: { "Content-Type": "multipart/form-data" } }
+        );
+
+        if (response.data.status === "success") {
+          setShowSuccessPopup(true); // Proceed to next pop-up
+        } else {
+          setImportStatus("Erreur lors de l'importation des données.");
+        }
+      } catch (error) {
+        setImportStatus("Erreur lors de la communication avec le serveur.");
+      }
     } else {
-      alert('Veuillez sélectionner un fichier avant de continuer.');
+      alert("Veuillez sélectionner un fichier avant de continuer.");
     }
   };
 
@@ -58,21 +80,28 @@ export default function Pop_Up_1_Rapport({ onClose }) {
                 className="text-sm text-gray-600 underline cursor-pointer"
                 onClick={handleImportClick}
               >
-                {fileName ? fileName : 'Importer un rapport'}
+                {fileName ? fileName : "Importer un rapport"}
               </span>
               <input
                 type="file"
                 accept=".xlsx, .xls"
                 ref={fileInputRef}
-                style={{ display: 'none' }}
+                style={{ display: "none" }}
                 onChange={handleFileChange}
               />
             </div>
 
+            {/* Import Status Message */}
+            {importStatus && (
+              <div className="text-red-500 text-sm mb-4">{importStatus}</div>
+            )}
+
             {/* Inputs Problème et Solution */}
             <div className="space-y-4">
               <div>
-                <label className="block text-sm text-gray-700 font-semibold mb-1">Problème</label>
+                <label className="block text-sm text-gray-700 font-semibold mb-1">
+                  Problème
+                </label>
                 <input
                   type="text"
                   value={problem}
@@ -83,7 +112,9 @@ export default function Pop_Up_1_Rapport({ onClose }) {
               </div>
 
               <div>
-                <label className="block text-sm text-gray-700 font-semibold mb-1">Solution</label>
+                <label className="block text-sm text-gray-700 font-semibold mb-1">
+                  Solution
+                </label>
                 <input
                   type="text"
                   value={solution}

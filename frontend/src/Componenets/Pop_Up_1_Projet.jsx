@@ -1,20 +1,49 @@
-import React, { useState, useRef } from 'react';
-import DatePicker from 'react-datepicker';
-import 'react-datepicker/dist/react-datepicker.css';
-
-import annulerIcon from '../Images/Annuler.svg';
-import excelIcon from '../Images/Excel.svg';
-import calendarIcon from '../Images/Calendar.svg';
-import Pop_Up_2_Projet from './Pop_Up_2_Projet';
+import React, { useState, useRef } from "react";
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
+import { useEffect } from "react";
+import axios from "axios";
+import annulerIcon from "../Images/Annuler.svg";
+import excelIcon from "../Images/Excel.svg";
+import calendarIcon from "../Images/Calendar.svg";
+import Pop_Up_2_Projet from "./Pop_Up_2_Projet";
 
 export default function Pop_Up_1_Projet({ onClose }) {
-  const [startDate, setStartDate] = useState(null);
+  const [startDate, setStartDate] = useState(new Date());
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
-  const [fileName, setFileName] = useState('');
+  const [fileName, setFileName] = useState("");
   const fileInputRef = useRef(null); // Référence pour l'input file
 
+  const [ingenieurs, setIngenieurs] = useState([]);
+  const [selectedIngenieur, setSelectedIngenieur] = useState("");
+  const [nomProjet, setNomProjet] = useState("");
+  const [nomPuit, setNomPuit] = useState("");
+  const [lieu, setLieu] = useState("");
+
+  // triggers when we click creer projet
   const handleCreateClick = () => {
-    setShowSuccessPopup(true);
+    const formData = new FormData();
+
+    formData.append("fichier_excel", fileInputRef.current.files[0]);
+    formData.append("nom_projet", nomProjet);
+    formData.append("nom_puit", nomPuit);
+    formData.append("lieu", lieu);
+    formData.append("ingenieur_id", selectedIngenieur);
+    formData.append("date_projet", startDate.toISOString().split("T")[0]); // format YYYY-MM-DD
+
+    axios
+      .post("http://127.0.0.1:8000/api/creer-projet/", formData)
+      .then((response) => {
+        console.log("Projet créé avec succès", response.data);
+        setShowSuccessPopup(true);
+      })
+      .catch((error) => {
+        console.error(
+          "Erreur lors de la création du projet. Veuillez réessayer.",
+          error
+        );
+        alert("Erreur lors de la création du projet. Veuillez réessayer.");
+      });
   };
 
   // Gérer le clic sur le texte pour ouvrir l'explorateur de fichiers
@@ -29,6 +58,18 @@ export default function Pop_Up_1_Projet({ onClose }) {
       setFileName(file.name); // Met à jour le nom du fichier sélectionné
     }
   };
+
+  // recuperer liste des ingienieurs
+  useEffect(() => {
+    axios
+      .get("http://127.0.0.1:8000/api/ingenieurs/")
+      .then((response) => {
+        setIngenieurs(response.data);
+      })
+      .catch((error) => {
+        console.error("Erreur lors de la récupération des ingénieurs:", error);
+      });
+  }, []);
 
   return (
     <div>
@@ -54,13 +95,13 @@ export default function Pop_Up_1_Projet({ onClose }) {
                 className="text-sm text-gray-600 underline cursor-pointer"
                 onClick={handleClickImport}
               >
-                {fileName ? fileName : 'Importer le rapport des prévisions'}
+                {fileName ? fileName : "Importer le rapport des prévisions"}
               </span>
               <input
                 type="file"
                 accept=".xlsx, .xls"
                 ref={fileInputRef}
-                style={{ display: 'none' }}
+                style={{ display: "none" }}
                 onChange={handleFileChange}
               />
             </div>
@@ -68,34 +109,66 @@ export default function Pop_Up_1_Projet({ onClose }) {
             {/* Formulaire */}
             <div className="space-y-4">
               <div>
-                <label className="block text-sm text-gray-700 font-semibold mb-1">Nom projet</label>
+                <label className="block text-sm text-gray-700 font-semibold mb-1">
+                  Nom projet
+                </label>
                 <input
                   type="text"
                   placeholder="Entrez le nom du projet"
+                  value={nomProjet}
+                  onChange={(e) => setNomProjet(e.target.value)}
                   className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
                 />
               </div>
 
               <div>
-                <label className="block text-sm text-gray-700 font-semibold mb-1">Nom puit</label>
+                <label className="block text-sm text-gray-700 font-semibold mb-1">
+                  Nom puit
+                </label>
                 <input
                   type="text"
                   placeholder="Entrez le nom du puit"
+                  value={nomPuit}
+                  onChange={(e) => setNomPuit(e.target.value)}
                   className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
                 />
               </div>
 
               <div>
-                <label className="block text-sm text-gray-700 font-semibold mb-1">Lieu</label>
+                <label className="block text-sm text-gray-700 font-semibold mb-1">
+                  Lieu
+                </label>
                 <input
                   type="text"
                   placeholder="Entrez le lieu"
+                  value={lieu}
+                  onChange={(e) => setLieu(e.target.value)}
                   className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
                 />
               </div>
 
               <div>
-                <label className="block text-sm text-gray-700 font-semibold mb-1">Date début</label>
+                <label className="block text-sm text-gray-700 font-semibold mb-1">
+                  Ingénieur assigné
+                </label>
+                <select
+                  value={selectedIngenieur}
+                  onChange={(e) => setSelectedIngenieur(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
+                >
+                  <option value="">Sélectionnez un ingénieur</option>
+                  {ingenieurs.map((ingenieur) => (
+                    <option key={ingenieur.id} value={ingenieur.id}>
+                      {ingenieur.nom} {ingenieur.prenom}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm text-gray-700 font-semibold mb-1">
+                  Date début
+                </label>
                 <div className="relative">
                   <DatePicker
                     selected={startDate}
