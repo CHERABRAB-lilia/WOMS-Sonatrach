@@ -1,3 +1,5 @@
+from django.utils import timezone 
+from decimal import Decimal
 import traceback
 from django.http import HttpResponse
 from django.http import JsonResponse
@@ -6,16 +8,10 @@ from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
 import logging
 import json
-from .models import Utilisateur
-
+from .models import Rapport, Utilisateur
 import pandas as pd
-from django.views.decorators.csrf import csrf_exempt
-
-from django.views.decorators.csrf import csrf_exempt
-
 import openpyxl
 from django.views.decorators.csrf import csrf_exempt
-from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
 import logging
 import json
@@ -32,71 +28,48 @@ def home(reqest):
 @csrf_exempt
 def login_user(request):
     if request.method == 'POST':
-        data = json.loads(request.body)
-        email = data.get('email')
-        password = data.get('password')
-
-        logging.debug(f"Attempting to login with email: {email}")
-
         try:
-            user = Utilisateur.objects.get(email=email)
-            logging.debug(f"User found: {user}")
+            data = json.loads(request.body)
+            email = data.get('email')
+            password = data.get('password')
 
-            if user.mdp == password:
-                return JsonResponse({
-                    "message": "Login successful",
-                    "user": email,
-                    "role": user.role  # Just return the role as stored
-                }, status=200)
-            else:
+            logging.debug(f"Attempting login for email: {email}")
+
+            try:
+                user = Utilisateur.objects.get(email=email)
+                
+                # Use check_password instead of direct comparison
+                if check_password(password, user.mdp):
+                    logging.debug("Login successful")
+                    return JsonResponse({
+                        "message": "Login successful",
+                        "user_id": user.id,
+                        "email": user.email,
+                        "role": user.role,
+                        "nom": user.nom,
+                        "prenom": user.prenom
+                    }, status=200)
+                else:
+                    logging.debug("Password incorrect")
+                    return JsonResponse({"error": "Invalid email or password"}, status=400)
+
+            except Utilisateur.DoesNotExist:
+                logging.debug(f"User not found: {email}")
                 return JsonResponse({"error": "Invalid email or password"}, status=400)
 
-        except Utilisateur.DoesNotExist:
-            logging.debug(f"User with email {email} not found")
-            return JsonResponse({"error": "Invalid email or password"}, status=400)
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "Invalid JSON data"}, status=400)
 
-    return JsonResponse({"error": "Invalid request method"}, status=400)
-
+    return JsonResponse({"error": "Invalid request method"}, status=405)
 
 
 
-@csrf_exempt
-def import_excel(request):
-    if request.method != 'POST':
-        return JsonResponse({"error": "Method not allowed"}, status=405)
-        
-    if not request.FILES.get('file'):
-        return JsonResponse({"error": "No file uploaded"}, status=400)
-    
-    try:
-        excel_file = request.FILES['file']
-        data = parse_complex_excel(excel_file)  # Get raw data
-        cleaned_data = clean_excel_data(data)    # Remove empty values
-        return JsonResponse({"status": "success", "data": cleaned_data})
-    except Exception as e:
-        return JsonResponse({"error": str(e)}, status=500)
 
-def parse_complex_excel(file):
-    wb = openpyxl.load_workbook(file)
-    sheet = wb.active
-    return [
-        [str(cell) if cell is not None else "" for cell in row] 
-        for row in sheet.iter_rows(values_only=True)
-    ]
 
-def clean_excel_data(data):
-    """Remove empty rows/columns and NaN-like values"""
-    cleaned = []
-    for row in data:
-        # Filter out empty strings and None
-        filtered_row = {
-            f"col_{idx}": val 
-            for idx, val in enumerate(row) 
-            if val not in ("", None, "nan", "NaN", "None")
-        }
-        if filtered_row:  # Only keep non-empty rows
-            cleaned.append(filtered_row)
-    return cleaned
+
+
+
+
 
 
 @csrf_exempt
@@ -109,6 +82,16 @@ def import_excel(request):
     
     try:
         excel_file = request.FILES['file']
+        user_id = request.POST.get('user_id')
+        projet_id = request.POST.get('projet_id')
+        probleme = request.POST.get('probleme', '')
+        solution = request.POST.get('solution', '')
+        
+        # Validate required fields
+        if not user_id or not projet_id:
+            return JsonResponse({"error": "User ID and Project ID are required"}, status=400)
+
+        # Parse the Excel file
         wb = openpyxl.load_workbook(excel_file)
         sheet = wb.active
         
@@ -124,7 +107,7 @@ def import_excel(request):
         # Stratégie de recherche améliorée
         for row in sheet.iter_rows(values_only=True):
             row_text = "|".join([str(cell).strip() for cell in row if cell is not None])
-            print("Exemple de ligne traitée:", row_text) 
+            
             # Recherche pour chaque champ
             for field in target_fields:
                 if field in row_text:
@@ -138,13 +121,34 @@ def import_excel(request):
                             target_fields[field]["value"] = value
                             target_fields[field]["found"] = True
         
-        # Formatage du résultat
-        response_data = [{"label": field, "value": target_fields[field]["value"]} 
-                        for field in target_fields]
+        # Create the Rapport instance
+        rapport = Rapport(
+            utilisateur_id=user_id,
+            forage_projet_id=projet_id,
+            date_creation=timezone.now().date(),
+            phase="",  # You may need to extract this from Excel or set a default
+            operation=target_fields["PLANNED OPERATIONS:"]["value"],
+            profondeur=float(target_fields["Depth @ 24h :"]["value"]) if target_fields["Depth @ 24h :"]["value"] else None,
+            cout=Decimal(target_fields["Daily Cost:"]["value"].replace(',', '.')) if target_fields["Daily Cost:"]["value"] else Decimal('0.00'),
+            jour_actuel=int(target_fields["Actual Day :"]["value"]) if target_fields["Actual Day :"]["value"] else 0,
+            jour_planifie=int(target_fields["Planned Day :"]["value"]) if target_fields["Planned Day :"]["value"] else 0,
+            probleme=probleme,
+            solution=solution,
+            fichier_excel=excel_file
+        )
+        rapport.save()
         
         return JsonResponse({
             "status": "success", 
-            "data": response_data
+            "rapport_id": rapport.id,
+            "data": {
+                "operation": rapport.operation,
+                "profondeur": rapport.profondeur,
+                "cout": str(rapport.cout),
+                "jour_actuel": rapport.jour_actuel,
+                "jour_planifie": rapport.jour_planifie,
+                "date_creation": rapport.date_creation.strftime("%Y-%m-%d")
+            }
         })
         
     except Exception as e:
@@ -152,6 +156,10 @@ def import_excel(request):
             "status": "error",
             "message": f"Erreur: {str(e)}"
         }, status=500)
+    
+
+
+
     
 
 

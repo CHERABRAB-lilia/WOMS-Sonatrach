@@ -44,7 +44,7 @@ export default function ListProjets1() {
   };
 
   const handleProjetClick = (projet) => {
-    navigate(`/rapport/${projet.id}`, { state: projet });
+    navigate(`/rapport/${projet.id}`, { state: { projectId: projet.id } });
   };
 
   return (

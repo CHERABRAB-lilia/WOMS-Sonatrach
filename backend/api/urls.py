@@ -12,4 +12,5 @@ urlpatterns = [
     path('api/creer-projet/', creer_projet_avec_prevision, name='creer-projet'),
     path('api/projets/', views.liste_projets, name='liste_projets'),
     path('api/creer-rapport/', views.creer_rapport, name='creer_rapport'),
+    
 ]

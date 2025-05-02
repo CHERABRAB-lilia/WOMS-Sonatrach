@@ -18,11 +18,19 @@ const Connexion = () => {
 
       console.log("Login successful", response.data);
       localStorage.setItem("userRole", response.data.role);
-
-      if (response.data.role === "ingenieur") {
-        navigate("/projet_1");
-      } else {
-        navigate("/dashboard");
+      localStorage.setItem("userId", response.data.user_id); // store the user id so we can access it anytime
+      switch (response.data.role) {
+        case "ingenieur":
+          navigate("/projet_1");
+          break;
+        case "chef":
+          navigate("/chef-dashboard"); // Add a specific route for chefs
+          break;
+        case "top_manager":
+          navigate("/dashboard");
+          break;
+        default:
+          navigate("/");
       }
     } catch (err) {
       console.error("Login failed", err);

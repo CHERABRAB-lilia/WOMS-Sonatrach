@@ -1,5 +1,6 @@
 from django.db import models
 from django.utils import timezone
+from django.contrib.auth.hashers import make_password, check_password
 
 
 
@@ -7,12 +8,19 @@ class Utilisateur(models.Model):
     ROLE_CHOICES = [
         ('ingenieur', 'Ingénieur'),
         ('top_manager', 'Top Manager'),
+        ('chef', 'Chef'),
     ]
     nom = models.CharField(max_length=100)
     prenom = models.CharField(max_length=100)
     email = models.EmailField(unique=True)
-    mdp = models.CharField(max_length=128)
+    mdp = models.CharField(max_length=128)  # ahshed password
     role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+
+    def set_password(self, raw_password):
+        self.mdp = make_password(raw_password)
+    
+    def check_password(self, raw_password):
+        return check_password(raw_password, self.mdp)
 
 
 

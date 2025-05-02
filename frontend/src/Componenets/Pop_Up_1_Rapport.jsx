@@ -1,57 +1,99 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
+import { useLocation } from "react-router";
 import annulerIcon from "../Images/Annuler.svg";
 import excelIcon from "../Images/Excel.svg";
 import Pop_Up_2_Rapport from "./Pop_Up_2_Rapport";
 import axios from "axios";
+import { useParams } from "react-router-dom"; // Import useParams to get project ID from URL
 
 export default function Pop_Up_1_Rapport({ onClose }) {
   const [fileName, setFileName] = useState("");
   const [problem, setProblem] = useState("");
   const [solution, setSolution] = useState("");
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
-  const [importStatus, setImportStatus] = useState(""); // To track import status
+  const [currentUser, setCurrentUser] = useState(null);
+  const [currentProject, setCurrentProject] = useState(null); // Add project state
+  const [importStatus, setImportStatus] = useState("");
   const fileInputRef = useRef(null);
+  const location = useLocation();
+  const projectId = location.state?.projectId;
+  // Get the current user and project
+  useEffect(() => {
+    // Get user data from localStorage
+    const userData = {
+      id: localStorage.getItem("userId"),
+      name: localStorage.getItem("userName"),
+      role: localStorage.getItem("userRole"),
+      email: localStorage.getItem("userEmail"),
+    };
 
-  // Clique sur "Importer un rapport" (texte souligné)
+    setCurrentUser(userData);
+
+    // Get project data (you might need to fetch this from an API or pass as prop)
+    const projectData = {
+      id: projectId, // From URL params
+      // Add other project fields if needed
+    };
+    setCurrentProject(projectData);
+
+    console.log("Current User Data:", userData);
+    console.log("Current Project ID:", projectId);
+  }, [projectId]);
+
   const handleImportClick = () => {
     fileInputRef.current.click();
   };
 
-  // Quand le fichier est sélectionné
   const handleFileChange = (event) => {
     const file = event.target.files[0];
     if (file) {
-      setFileName(file.name); // Affiche juste le nom
-      setImportStatus(""); // Reset any previous import status
+      setFileName(file.name);
+      setImportStatus("");
     }
   };
 
-  // Clique sur le bouton orange "Importer"
   const handleImporterButton = async () => {
-    if (fileName) {
-      // Upload file to backend and wait for response
+    if (!fileName) {
+      alert("Veuillez sélectionner un fichier avant de continuer.");
+      return;
+    }
+
+    if (!currentUser || !currentProject) {
+      alert("Erreur: Impossible de déterminer l'utilisateur ou le projet.");
+      return;
+    }
+
+    try {
       const formData = new FormData();
       const file = fileInputRef.current.files[0];
       formData.append("file", file);
+      formData.append("user_id", currentUser.id);
+      formData.append("projet_id", currentProject.id);
+      formData.append("probleme", problem);
+      formData.append("solution", solution);
 
-      try {
-        // Send the file to the backend
-        const response = await axios.post(
-          "http://localhost:8000/api/import-excel/",
-          formData,
-          { headers: { "Content-Type": "multipart/form-data" } }
-        );
-
-        if (response.data.status === "success") {
-          setShowSuccessPopup(true); // Proceed to next pop-up
-        } else {
-          setImportStatus("Erreur lors de l'importation des données.");
+      const response = await axios.post(
+        "http://localhost:8000/api/import-excel/",
+        formData,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
         }
-      } catch (error) {
-        setImportStatus("Erreur lors de la communication avec le serveur.");
+      );
+
+      if (response.data.status === "success") {
+        console.log("Rapport created successfully:", response.data);
+        setShowSuccessPopup(true);
+      } else {
+        setImportStatus("Erreur lors de l'importation des données.");
       }
-    } else {
-      alert("Veuillez sélectionner un fichier avant de continuer.");
+    } catch (error) {
+      console.error("Import error:", error);
+      setImportStatus(
+        error.response?.data?.message ||
+          "Erreur lors de la communication avec le serveur."
+      );
     }
   };
 
@@ -130,6 +172,7 @@ export default function Pop_Up_1_Rapport({ onClose }) {
               <button
                 className="bg-[#EC8C34] text-white w-1/3 px-6 py-2 rounded-md hover:bg-orange-600"
                 onClick={handleImporterButton}
+                disabled={!fileName} // Disable if no file selected
               >
                 Importer
               </button>

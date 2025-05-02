@@ -87,10 +87,10 @@ WSGI_APPLICATION = 'crud.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'stratovaDB' ,
-        'USER' :'stratova',
-        'PASSWORD' : '123456789',
+        'ENGINE': 'django.db.backends.oracle',
+        'NAME': 'localhost:1521/xe',
+        'USER' :'system',
+        'PASSWORD' : 's0m0r#esi',
     }
 }
 
