@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { FaSearch, FaFileExcel, FaUpload } from "react-icons/fa";
+import { FaBeer } from 'react-icons/fa';
 import excelIcon from "../Images/Excel.svg";
 import plusIcon from "../Images/Plus.svg";
 import searchIcon from "../Images/Search.svg";

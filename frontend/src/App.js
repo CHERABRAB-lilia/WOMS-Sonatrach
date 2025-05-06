@@ -7,12 +7,17 @@ import Connexion from "./Pages/Connexion";
 import Projets_1 from "./Pages/Projets_1";
 import Projets_2 from "./Pages/Projets_2";
 import Rapports from "./Pages/Rapports";
+import SideBar from "./Componenets/SideBar";
+
+import NavBar from "./Componenets/NavBar";
+import User from "./Pages/Users";
+
 
 function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/" element={<Connexion />} />
+        <Route path="/" element={<User/>} />
         <Route path="/projet_1" element={<Projets_1 />} />
         <Route path="/projet_2" element={<Projets_2 />} />
         <Route path="/rapport/:nomProjet" element={<Rapports />} />

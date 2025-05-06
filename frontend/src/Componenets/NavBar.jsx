@@ -1,18 +1,11 @@
 import React from 'react';
-import logo from '../Images/Sonatrach_Logo.svg';
-import notificationIcon from '../Images/Notification.svg'; // remplace par ton vrai chemin
-import profileIcon from '../Images/Profile.svg'; // remplace par ton vrai chemin
+import notificationIcon from '../Images/Notification.svg';
+import profileIcon from '../Images/Profile.svg';
 
 export default function NavBar() {
   return (
     <div>
-      <div className="flex items-center justify-between px-6 py-4 bg-white">
-        {/* Left side: Logo + WOMS */}
-        <div className="flex items-center gap-3">
-          <img src={logo} alt="Sonatrach Logo" className="h-9" />
-          <span className="text-lg font-bold text-gray-800">WOMS</span>
-        </div>
-
+      <div className="flex items-center justify-end px-6 py-3 bg-white">
         {/* Right side: Notification + Profile */}
         <div className="flex items-center gap-4">
           <img src={notificationIcon} alt="Notification" className="h-6 w-6 cursor-pointer" />

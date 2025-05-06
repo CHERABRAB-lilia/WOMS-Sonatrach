@@ -88,9 +88,9 @@ WSGI_APPLICATION = 'crud.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.oracle',
-        'NAME': 'localhost:1521/xe',
-        'USER' :'system',
-        'PASSWORD' : 's0m0r#esi',
+        'NAME': 'localhost:1521/XEPDB1',
+        'USER' :'admin',
+        'PASSWORD' : 'admin123',
     }
 }
 
