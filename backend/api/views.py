@@ -136,7 +136,40 @@ def import_excel(request):
             solution=solution,
             fichier_excel=excel_file
         )
-        rapport.save()
+        #rapport.save()
+        
+
+        # ========== NOUVEAU CODE ==========
+        # Récupération du projet et de sa prévision
+        projet = projet_id
+        print("ID du projet depuis le rapport :", projet)
+        prevision = Prevision.objects.get(projet__id=projet)
+        print("Prévision trouvée :", prevision)
+        
+        # Recherche de l'opération correspondante
+        try:
+            operation = Operation.objects.get(
+                prevision=prevision,
+                nom_operation=rapport.operation
+            )
+            
+            # Mise à jour de la phase du rapport
+            rapport.phase = operation.phase
+            rapport.save()
+            
+            # Calcul de la différence de jours
+            operation.temps_operation_actual += 1
+            
+            
+            # Mise à jour de l'opération avec les valeurs actuelles
+            operation.cout_operation_actual += rapport.cout
+            operation.save()
+            
+        except Operation.DoesNotExist:
+            # Si l'opération n'est pas trouvée, on laisse les valeurs par défaut
+            pass
+        # ========== FIN NOUVEAU CODE ==========
+
         
         return JsonResponse({
             "status": "success", 
@@ -151,6 +184,10 @@ def import_excel(request):
             }
         })
         
+
+        
+
+
     except Exception as e:
         return JsonResponse({
             "status": "error",
@@ -221,6 +258,55 @@ def creer_rapport(request):
             fichier_excel=fichier_excel
         )
         
+
+
+
+                # ========== NOUVEAU CODE ==========
+        # Récupération du projet et de sa prévision
+        projet = Rapport.forage_projet_id
+        print("ID du projet depuis le rapport :", projet)
+        prevision = Prevision.objects.get(projet__id=projet)
+        print("Prévision trouvée :", prevision)
+        
+        # Recherche de l'opération correspondante
+        try:
+            operation = Operation.objects.get(
+                prevision=prevision,
+                nom_operation=rapport.operation
+            )
+            
+            # Mise à jour de la phase du rapport
+            rapport.phase = operation.phase
+            rapport.save()
+            
+            # Calcul de la différence de jours
+            diff_jours=diff_jours+1
+            
+            
+            # Mise à jour de l'opération avec les valeurs actuelles
+            operation.cout_operation_actual = rapport.cout
+            operation.temps_operation_actual = diff_jours if diff_jours > 0 else 0
+            operation.save()
+            
+        except Operation.DoesNotExist:
+            # Si l'opération n'est pas trouvée, on laisse les valeurs par défaut
+            pass
+        # ========== FIN NOUVEAU CODE ==========
+        
+        return JsonResponse({
+            "status": "success",
+            "rapport_id": rapport.id,
+            "data": {
+                "phase": rapport.phase,
+                "operation": rapport.operation,
+                "profondeur": rapport.profondeur,
+                "cout": rapport.cout,
+                "jour_actuel": rapport.jour_actuel,
+                "jour_planifie": rapport.jour_planifie
+            }
+        })
+    
+
         return JsonResponse({
             "status": "success",
             "rapport_id": rapport.id,
