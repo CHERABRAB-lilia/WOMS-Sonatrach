@@ -7,7 +7,7 @@ import Connexion from "./Pages/Connexion";
 import Projets_1 from "./Pages/Projets_1";
 import Projets_2 from "./Pages/Projets_2";
 import Rapports from "./Pages/Rapports";
-
+import PrevisionPage from "./Pages/Prevision";
 function App() {
   return (
     <Router>
@@ -16,6 +16,7 @@ function App() {
         <Route path="/projet_1" element={<Projets_1 />} />
         <Route path="/projet_2" element={<Projets_2 />} />
         <Route path="/rapport/:nomProjet" element={<Rapports />} />
+        <Route path="/prevision/:projetId" element={<PrevisionPage />} />
 
         <Route path="/dashboard" element={<Dashboard />} />
       </Routes>

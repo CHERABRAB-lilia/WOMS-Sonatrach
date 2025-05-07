@@ -30,6 +30,10 @@ export default function ListProjets1() {
     fetchProjets();
   }, []);
 
+  const handleProjetClick = (projet) => {
+    navigate(`/rapport/${projet.id}`, { state: { projectId: projet.id } });
+  };
+  
   const getStatusStyle = (status) => {
     switch (status) {
       case "en_cours":
@@ -43,10 +47,33 @@ export default function ListProjets1() {
     }
   };
 
-  const handleProjetClick = (projet) => {
-    navigate(`/rapport/${projet.id}`, { state: { projectId: projet.id } });
+  const handlePrevision = async (projet) => {
+    /*try {
+      const response = await axios.get(`http://127.0.0.1:8000/api/prevision/${projet.id}/?data=true`);
+      const data = response.data;
+  
+      if (data.excel_data && data.columns) {
+        // Afficher les données dans la console ou les stocker dans le state React
+        console.log('Colonnes:', data.columns);
+        console.log('Données:', data.excel_data);
+  
+        // Par exemple, mettez-les dans un state React pour les afficher dans un tableau
+        setColumns(data.columns);
+        setRows(data.excel_data);
+      } else {
+        alert('Aucune donnée Excel disponible pour ce projet.');
+      }
+    } catch (err) {
+      console.error('Erreur lors de la récupération de la prévision:', err);
+      alert(`Erreur lors de la récupération de la prévision: ${err.response?.data?.error || err.message}`);
+    }*/
+   navigate('/prevision')
   };
+  
 
+  const handleClick = (projetId) => {
+    navigate(`/prevision/${projetId}`);
+  };
   return (
     <div className="p-6 bg-white max-w-6xl mx-auto relative">
       {showPopup && <PopUp1Projet onClose={() => setShowPopup(false)} />}
@@ -106,7 +133,8 @@ export default function ListProjets1() {
             <div
               key={projet.id}
               className="grid grid-cols-5 bg-white py-3 shadow-sm border-b border-gray-100 cursor-pointer hover:bg-gray-50"
-              onClick={() => handleProjetClick(projet)}
+             /* onClick={() => handleProjetClick(projet)}*/
+             onClick={() => handleClick(projet.id)} 
             >
               <div className="px-14">{projet.nom}</div>
               <div className="px-14">{projet.lieu}</div>

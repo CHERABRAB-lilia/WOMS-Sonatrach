@@ -51,7 +51,7 @@ class ProjetForage(models.Model):
 class Prevision(models.Model):
     # project has one prevision and prevision realted to one project
     projet = models.OneToOneField(ProjetForage, on_delete=models.CASCADE, related_name='prevision')
-    fichier_excel = models.FileField(upload_to='previsions/')
+    fichier_excel = models.BinaryField()
 
 #in each prevision we have a lot of operations each has cost and time
 class Operation(models.Model):

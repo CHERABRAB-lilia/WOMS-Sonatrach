@@ -1,3 +1,5 @@
+import base64
+import io
 from django.utils import timezone 
 from decimal import Decimal
 import traceback
@@ -18,10 +20,30 @@ import json
 from .models import Utilisateur
 from django.http import JsonResponse
 from .models import Utilisateur
-
 from .models import ProjetForage, Prevision, Operation
 import pandas as pd
+import json
+import math
+import numpy as np
+from django.http import HttpResponse
 
+# Ajoutez cet encodeur JSON personnalisé au début de votre fichier views.py
+class CustomJSONEncoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
+            return None
+        if isinstance(obj, np.float64) and (np.isnan(obj) or np.isinf(obj)):
+            return None
+        return super().default(obj)
+
+# Ajoutez cette fonction d'aide dans votre fichier views.py
+def json_response(data, status=200):
+    """Helper pour renvoyer une réponse JSON qui gère correctement les valeurs NaN."""
+    return HttpResponse(
+        json.dumps(data, cls=CustomJSONEncoder),
+        content_type='application/json',
+        status=status
+    )
 def home(reqest):
     return HttpResponse("This is the home page")
 
@@ -284,18 +306,20 @@ def creer_projet_avec_prevision(request):
                 date_projet=required_fields['date_projet']
             )
             print(f"Projet créé - ID: {projet.id}")
-
-            # 3. Création de la prévision
-            print("\n[3/5] Création de la prévision...")
+            # 3. Lecture du fichier Excel et stockage en binaire
+            print("\n[3/5] Lecture et stockage du fichier Excel...")
+            fichier_excel = request.FILES['fichier_excel']
+            fichier_contenu = fichier_excel.read()  # Lire le contenu binaire
+            
+            # Création de la prévision avec le fichier binaire
             prevision = Prevision.objects.create(
                 projet=projet,
-                fichier_excel=request.FILES['fichier_excel']
+                fichier_excel=fichier_contenu,
             )
-            print(f"Prévision créée - ID: {prevision.id}")
-
-            # 4. Lecture et traitement du fichier Excel
             print("\n[4/5] Traitement du fichier Excel...")
-            df = pd.read_excel(prevision.fichier_excel)
+            # Utiliser BytesIO pour lire le contenu binaire sans fichier temporaire
+            excel_bytes = io.BytesIO(fichier_contenu)
+            df = pd.read_excel(excel_bytes)
             print("Colonnes détectées:", df.columns.tolist())
             
             # Vérification des colonnes requises
@@ -391,3 +415,86 @@ def liste_projets(request):
             })
         
         return JsonResponse(data, safe=False)
+
+
+@csrf_exempt  # tu peux l'enlever si tu ne fais que du GET
+def get_prevision_by_projet(request, projet_id):
+    if request.method == 'GET':
+        try:
+            prevision = Prevision.objects.get(projet_id=projet_id)
+
+            if request.GET.get('data') == 'true':
+                try:
+                    excel_bytes = io.BytesIO(prevision.fichier_excel)
+                    df = pd.read_excel(excel_bytes)
+                    
+                    # Tentative 1: Remplacer NaN avec None
+                    df = df.replace({pd.NA: None})
+                    df = df.where(pd.notna(df), None)
+                    
+                    # Convertir en dictionnaire
+                    df_dict = df.to_dict(orient='records')
+                    
+                    data = {
+                        'columns': df.columns.tolist(),
+                        'excel_data': df_dict,
+                    }
+                    
+                    # Conversion en JSON avec la méthode standard de Python
+                    import json
+                    json_str = json.dumps(data)
+                    
+                    # Approche brutale: Remplacer directement les occurrences de "NaN" dans la chaîne JSON
+                    json_str = json_str.replace(': NaN', ': null')
+                    print("Réponse JSON envoyée:", data)
+
+                    # Renvoyer la réponse HTTP avec le JSON manipulé
+                    from django.http import HttpResponse
+                    return HttpResponse(json_str, content_type='application/json')
+
+                except Exception as e:
+                    from django.http import JsonResponse
+                    import traceback
+                    return JsonResponse({
+                        'error': f"Erreur lecture Excel : {str(e)}",
+                        'traceback': traceback.format_exc()
+                    }, status=500)
+
+            elif request.GET.get('download') == 'true':
+             from django.http import HttpResponse
+             import re
+
+                # Nettoyer nom_projet et nom_puit pour enlever les caractères problématiques dans le nom de fichier
+             nom_projet_clean = re.sub(r'[^\w\-]', '_', prevision.projet.nom_projet)
+             nom_puit_clean = re.sub(r'[^\w\-]', '_', prevision.projet.nom_puit)
+
+                # Construire le nom du fichier
+             filename = f'rapport_prevision_projet.{nom_projet_clean}_projet.{nom_puit_clean}.xlsx'
+
+             response = HttpResponse(
+                    prevision.fichier_excel,
+                    content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                )
+             response['Content-Disposition'] = f'attachment; filename="{filename}"'
+             return response
+
+
+            else:
+                # Réponse basique sans Excel
+                from django.http import JsonResponse
+                data = {
+                    'id': prevision.id,
+                    'projet_id': prevision.projet_id,
+                }
+                return JsonResponse(data)
+
+        except Prevision.DoesNotExist:
+            from django.http import JsonResponse
+            return JsonResponse({'error': 'Prévision non trouvée pour ce projet.'}, status=404)
+        except Exception as e:
+            from django.http import JsonResponse
+            import traceback
+            return JsonResponse({'error': str(e), 'traceback': traceback.format_exc()}, status=500)
+    else:
+        from django.http import JsonResponse
+        return JsonResponse({'error': 'Méthode non autorisée.'}, status=405)

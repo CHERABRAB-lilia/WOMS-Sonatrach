@@ -1,5 +1,5 @@
 from django.urls import path
-from.views import home
+from.views import get_prevision_by_projet, home
 from . import views
 from .views import get_ingenieurs
 from .views import creer_projet_avec_prevision
@@ -12,5 +12,5 @@ urlpatterns = [
     path('api/creer-projet/', creer_projet_avec_prevision, name='creer-projet'),
     path('api/projets/', views.liste_projets, name='liste_projets'),
     path('api/creer-rapport/', views.creer_rapport, name='creer_rapport'),
-    
+    path('api/prevision/<int:projet_id>/', get_prevision_by_projet, name='get_prevision_by_projet'),
 ]
