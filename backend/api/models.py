@@ -9,7 +9,7 @@ class Utilisateur(models.Model):
     ROLE_CHOICES = [
         ('ingenieur', 'Ingénieur'),
         ('top_manager', 'Top Manager'),
-        ('chef', 'Chef'),
+        ('chef', 'Chef de projet'),
     ]
     nom = models.CharField(max_length=100)
     prenom = models.CharField(max_length=100)

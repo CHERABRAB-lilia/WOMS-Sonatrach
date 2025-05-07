@@ -18,12 +18,57 @@ import json
 from .models import Utilisateur
 from django.http import JsonResponse
 from .models import Utilisateur
-
+from django.contrib.auth import logout
+from django.shortcuts import redirect
 from .models import ProjetForage, Prevision, Operation
 import pandas as pd
 
 def home(reqest):
     return HttpResponse("This is the home page")
+
+
+
+@csrf_exempt
+def add_user(request):
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
+            nom = data.get('nom')
+            prenom = data.get('prenom')
+            email = data.get('email')
+            password = data.get('password')
+            role = data.get('role')
+
+            # Validate required fields
+            if not nom or not prenom or not email or not password or not role:
+                return JsonResponse({"error": "Tous les champs sont obligatoires"}, status=400)
+
+            # Check if user already exists
+            if Utilisateur.objects.filter(email=email).exists():
+                return JsonResponse({"error": "L'email existe déjà"}, status=400)
+
+            # Create and save the new user with a hashed password
+            user = Utilisateur(
+                nom=nom,
+                prenom=prenom,
+                email=email,
+                role=role
+            )
+            user.set_password(password)  # Hash the password
+            user.save()
+
+            return JsonResponse({
+                "message": "Utilisateur créé avec succès",
+                "user_id": user.id,
+                "email": user.email,
+                "role": user.role
+            }, status=201)
+
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "Invalid JSON data"}, status=400)
+
+    return JsonResponse({"error": "Invalid request method"}, status=405)
+
 
 @csrf_exempt
 def login_user(request):
@@ -39,7 +84,7 @@ def login_user(request):
                 user = Utilisateur.objects.get(email=email)
                 
                 # Use check_password instead of direct comparison
-                if check_password(password, user.mdp):
+                if user.check_password(password):
                     logging.debug("Login successful")
                     return JsonResponse({
                         "message": "Login successful",
@@ -63,8 +108,10 @@ def login_user(request):
     return JsonResponse({"error": "Invalid request method"}, status=405)
 
 
-
-
+@csrf_exempt
+def user_logout(request):
+    logout(request)  # This clears the session and logs out the user
+    return redirect('/')  # Redirect to login page
 
 
 
@@ -474,6 +521,24 @@ def liste_projets(request):
                 'dateDebut': projet.date_projet.strftime('%Y-%m-%d'),
                 'status': projet.status,
                 'created_by': f"{projet.created_by.nom} {projet.created_by.prenom}"
+            })
+        
+        return JsonResponse(data, safe=False)
+    
+# recuperer la liste des utilisateurs
+@csrf_exempt
+def liste_utilisateurs(request):
+    if request.method == 'GET':
+        users = Utilisateur.objects.all()
+        data = []
+        
+        for user in users:
+            data.append({
+                'id': user.id,
+                'nom': user.nom,
+                'prenom': user.prenom,
+                'email': user.email,
+                'role': user.role,
             })
         
         return JsonResponse(data, safe=False)

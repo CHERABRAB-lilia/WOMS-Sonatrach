@@ -13,7 +13,6 @@ const Login = ({ onLogin, logoHidden = false }) => {
   return (
     <div className="w-full max-w-md">
       <h1 className="text-3xl font-bold text-center mb-8">Bienvenue</h1>
-
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
           <input
