@@ -1,0 +1,135 @@
+import React, { useState, useEffect } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import logo from "../Images/Sonatrach_Logo.svg";
+import DashboardIcon from "../Images/Dashboard.svg";
+import ProjetsIcon from "../Images/Projets.svg";
+import UsersIcon from "../Images/Users.svg";
+import UsersIconWhite from "../Images/UsersGray.svg"; // version blanche !
+import LogoutIcon from "../Images/LogOut.svg";
+
+const SideBar = () => {
+  const [currentUser, setCurrentUser] = useState(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const userData = {
+      id: localStorage.getItem("userId"),
+      role: localStorage.getItem("userRole"),
+    };
+    setCurrentUser(userData);
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      const response = await fetch("http://localhost:8000/api/user_logout/", {
+        method: "POST",
+        credentials: "include",
+      });
+
+      if (response.ok) {
+        localStorage.removeItem("userId");
+        localStorage.removeItem("userRole");
+        navigate("/");
+      } else {
+        console.error("Logout failed with status:", response.status);
+      }
+    } catch (error) {
+      console.error("Error during logout:", error);
+    }
+  };
+
+  const isLinkActive = (path) => {
+    return location.pathname === path;
+  };
+
+  return (
+    <div className="w-60 bg-[#E4E4E4] h-screen flex flex-col justify-between border-r border-gray-200">
+      <div>
+        <div className="flex items-center justify-start gap-2 p-3 ml-10">
+          <img src={logo} alt="Logo" className="h-8" />
+          <span className="text-lg font-bold text-[#243645]">WOMS</span>
+        </div>
+
+        <hr className="border-t border-gray-300 w-full mb-2" />
+
+        <nav className="px-4 space-y-2">
+          <NavLink to="/dashboard">
+            {({ isActive }) => (
+              <div
+                className={`flex items-center gap-3 px-4 py-2 rounded-lg font-medium ${
+                  isActive
+                    ? "bg-[#EC8C34] text-white"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                <img
+                  src={DashboardIcon}
+                  alt="Dashboard Icon"
+                  className={`w-5 h-5 ${isActive ? "brightness-0 invert" : ""}`}
+                />
+                <span>Dashboard</span>
+              </div>
+            )}
+          </NavLink>
+
+          <NavLink to="/projet_1">
+            {({ isActive }) => (
+              <div
+                className={`flex items-center gap-3 px-4 py-2 rounded-lg font-medium ${
+                  isActive
+                    ? "bg-[#EC8C34] text-white"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                <img
+                  src={isActive ? ProjetsIcon : ProjetsIcon}
+                  alt="Projets Icon"
+                  className={`w-5 h-5 ${isActive ? "brightness-0 invert" : ""}`}
+                />
+                <span>Projets</span>
+              </div>
+            )}
+          </NavLink>
+
+          {(currentUser?.role === "chef" ||
+            currentUser?.role === "top manager") && (
+            <NavLink to="/adduser">
+              {({ isActive }) => (
+                <div
+                  className={`flex items-center gap-3 px-4 py-2 rounded-lg font-medium ${
+                    isActive
+                      ? "bg-[#EC8C34] text-white"
+                      : "text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  <img
+                    src={isActive ? UsersIcon  : UsersIconWhite}
+                    alt="Utilisateurs Icon"
+                    className="w-5 h-5"
+                  />
+                  <span>Utilisateurs</span>
+                </div>
+              )}
+            </NavLink>
+          )}
+        </nav>
+      </div>
+
+      <div className="w-full">
+        <hr className="border-t border-gray-300 w-full" />
+        <div className="px-8 py-4">
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-2 text-gray-600 hover:text-red-600 text-sm"
+          >
+            <img src={LogoutIcon} alt="Logout Icon" className="w-4 h-4" />
+            Se déconnecter
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default SideBar;

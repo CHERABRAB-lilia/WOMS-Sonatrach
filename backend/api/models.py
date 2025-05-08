@@ -1,4 +1,7 @@
+from decimal import Decimal
 from django.db import models
+from django.utils import timezone
+from django.contrib.auth.hashers import make_password, check_password
 
 
 
@@ -6,12 +9,20 @@ class Utilisateur(models.Model):
     ROLE_CHOICES = [
         ('ingenieur', 'Ingénieur'),
         ('top_manager', 'Top Manager'),
+        ('chef', 'Chef de projet'),
     ]
     nom = models.CharField(max_length=100)
     prenom = models.CharField(max_length=100)
     email = models.EmailField(unique=True)
-    mdp = models.CharField(max_length=128)
+    mdp = models.CharField(max_length=128)  # ahshed password
     role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+
+    def set_password(self, raw_password):
+        self.mdp = make_password(raw_password)
+    
+    def check_password(self, raw_password):
+        return check_password(raw_password, self.mdp)
+
 
 
 class ProjetForage(models.Model):
@@ -30,7 +41,7 @@ class ProjetForage(models.Model):
     nom_projet = models.CharField(max_length=100)
     lieu = models.CharField(max_length=100)
     nom_puit = models.CharField(max_length=100)
-    date_projet = models.DateField(auto_now_add=True) # the date of the creation 
+    date_projet = models.DateField(default=timezone.now) # the date of the creation 
     status = models.CharField(
         max_length=10,
         choices=STATUS_CHOICES,
@@ -41,17 +52,17 @@ class ProjetForage(models.Model):
 class Prevision(models.Model):
     # project has one prevision and prevision realted to one project
     projet = models.OneToOneField(ProjetForage, on_delete=models.CASCADE, related_name='prevision')
-    fichier_excel = models.FileField(upload_to='previsions/')
+    fichier_excel = models.BinaryField()
 
 #in each prevision we have a lot of operations each has cost and time
 class Operation(models.Model):
     prevision = models.ForeignKey(Prevision, on_delete=models.CASCADE, related_name='operations')
-    nom_operation = models.CharField(max_length=100)
-    phase = models.CharField(max_length=100)
+    nom_operation = models.CharField(max_length=1000)
+    phase = models.CharField(max_length=1000)
     cout_operation_prev = models.DecimalField(max_digits=20, decimal_places=4)
     temps_operation_prev = models.IntegerField()
-    cout_operation_actual = models.DecimalField(max_digits=20, decimal_places=4,null=True, blank=True)
-    temps_operation_actual = models.IntegerField(null=True, blank=True)
+    cout_operation_actual = models.DecimalField(max_digits=20, decimal_places=4,default=Decimal('0.00'))
+    temps_operation_actual = models.IntegerField(default=0)
     
 
 
@@ -60,13 +71,13 @@ class Rapport(models.Model):
     utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, limit_choices_to={'role': 'ingenieur'})
     forage_projet = models.ForeignKey(ProjetForage, on_delete=models.CASCADE) # related to one project
     date_creation = models.DateField(auto_now_add=True)
-    phase = models.CharField(max_length=100)
-    operation = models.CharField(max_length=100)
+    phase = models.CharField(max_length=1000)
+    operation = models.CharField(max_length=1000)
     profondeur = models.FloatField(null=True, blank=True) #to allow null 
     cout = models.DecimalField(max_digits=12, decimal_places=2)
     jour_actuel = models.IntegerField()
     jour_planifie = models.IntegerField()
     probleme = models.TextField(blank=True, null=True) #to allow null 
     solution = models.TextField(blank=True, null=True)
-    fichier_excel = models.FileField(upload_to='rapports_excels/', blank=True, null=True, help_text="Upload the Excel file for this rapport")
+    fichier_excel = models.BinaryField()
 
