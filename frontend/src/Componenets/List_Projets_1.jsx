@@ -24,15 +24,39 @@ export default function ListProjets1() {
   const [error, setError] = useState(null);
   const navigate = useNavigate();
 
+  // get the currecnt user id
+  const userData = {
+    id: localStorage.getItem("userId"),
+  };
+
+  console.log("heeeeeeeeeeeeeeel", userData.id);
   // useEffect must be inside the component
   useEffect(() => {
+    // Better error handling
     const fetchProjets = async () => {
       try {
-        const response = await axios.get("http://127.0.0.1:8000/api/projets/");
-        setProjets(response.data);
+        const userId = localStorage.getItem("userId");
+        if (!userId) {
+          throw new Error("User ID not found in localStorage");
+        }
+
+        const response = await axios.get("http://127.0.0.1:8000/api/projets/", {
+          params: {
+            current_user_id: userId,
+          },
+        });
+
+        if (response.data && Array.isArray(response.data)) {
+          setProjets(response.data);
+        } else {
+          throw new Error("Invalid response format");
+        }
       } catch (err) {
-        setError(err.message);
-        console.error("Error fetching projects:", err);
+        console.error("Error fetching projects:", {
+          message: err.message,
+          response: err.response?.data,
+        });
+        setError(err.response?.data?.error || err.message);
       } finally {
         setLoading(false);
       }
@@ -41,37 +65,54 @@ export default function ListProjets1() {
     fetchProjets();
   }, []);
 
-  const getStatusStyle = (status) => {
-    switch (status) {
-      case "en_cours":
-        return { color: "#0867C6", text: "En cours", bgColor: "#EDF5FE" };
-      case "termine":
-        return { color: "#009819", text: "Terminé", bgColor: "#EDFEF0" };
-      case "suspendu":
-        return { color: "#C60808", text: "Suspendu", bgColor: "#FEEDED" };
-      default:
-        return { color: "gray", text: "Indéfini", bgColor: "bg-gray-100" };
-    }
-  };
-
   const handleProjetClick = (projet) => {
     navigate(`/rapport/${projet.id}`, { state: { projectId: projet.id } });
   };
 
   // to change the status
+  // to change the status
+  // Modify the handleStatusChange function
   const handleStatusChange = async (projetId, newStatus) => {
     try {
-      await axios.put(`http://127.0.0.1:8000/api/projets/${projetId}/`, {
-        status: newStatus,
-      });
-      setProjets((prevProjets) =>
-        prevProjets.map((projet) =>
-          projet.id === projetId ? { ...projet, status: newStatus } : projet
+    // Récupérer le projet actuel
+    const projetToUpdate = projets.find(p => p.id === projetId);
+    if (!projetToUpdate) {
+      throw new Error("Projet non trouvé");
+    }
+
+    // Simplify the update data to only send what's needed
+    const updateData = {
+      status: newStatus  // Keep it lowercase as it's likely what Django expects
+    };
+
+    // Update the endpoint to match your Django URLs
+    const response = await axios.put(`http://127.0.0.1:8000/api/projets/update/${projetId}/`, updateData);
+    
+    if (response.data) {
+      setProjets(prevProjets =>
+        prevProjets.map(projet =>
+          projet.id === projetId 
+            ? { ...projet, status: newStatus }
+            : projet
         )
       );
-    } catch (err) {
-      console.error("Erreur lors de la mise à jour du status :", err);
-      alert("Échec de la mise à jour du statut.");
+    }
+  } catch (err) {
+    console.error("Erreur détaillée:", err.response?.data || err.message);
+    alert("Échec de la mise à jour du statut. Veuillez réessayer.");
+  }
+};
+
+  const getStatusStyle = (status) => {
+    switch (status) {
+      case "en_cours":
+        return { color: "#0066CC", text: "En cours", bgColor: "#E6F0FF" }; // Bleu
+      case "termine":
+        return { color: "#009819", text: "Terminé", bgColor: "#EDFEF0" }; // Vert
+      case "suspendu":
+        return { color: "#C60808", text: "Suspendu", bgColor: "#FEEDED" }; // Rouge
+      default:
+        return { color: "gray", text: "Indéfini", bgColor: "bg-gray-100" };
     }
   };
 
@@ -150,6 +191,7 @@ export default function ListProjets1() {
                   >
                     <select
                       value={projet.status}
+                      onClick={(e) => e.stopPropagation()} // This prevents the row click
                       onChange={(e) =>
                         handleStatusChange(projet.id, e.target.value)
                       }

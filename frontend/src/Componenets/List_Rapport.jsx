@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { FaSearch, FaFileExcel, FaUpload } from "react-icons/fa";
-import { FaBeer } from "react-icons/fa";
 import excelIcon from "../Images/Excel.svg";
 import plusIcon from "../Images/Plus.svg";
 import searchIcon from "../Images/Search.svg";
@@ -10,50 +9,35 @@ import axios from "axios";
 const Rapports = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [showPopup, setShowPopup] = useState(false);
-
-  // get current user role
+  const [rapports, setRapports] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
-  // Get the current user and project
+
+  // Get current user role
   useEffect(() => {
     const userData = {
       id: localStorage.getItem("userId"),
       role: localStorage.getItem("userRole"),
     };
-
     setCurrentUser(userData);
   }, []);
 
-  const projets = [
-    {
-      nom: 'DRILLING 12"1/4 SECTION',
-      dateDebut: "6 juillet 2024",
-      rapport: "rapport1.xlsx",
-    },
-    {
-      nom: "RIG UP WELL HEAD AND BOP",
-      dateDebut: "5 juillet 2024",
-      rapport: "rapport2.xlsx",
-    },
-    { nom: "LOGGING", dateDebut: "4 juillet 2024", rapport: "rapport3.xlsx" },
-    {
-      nom: 'POOH DRILL STRING 16" TO SURFACE',
-      dateDebut: "3 juillet 2024",
-      rapport: "rapport4.xlsx",
-    },
-    {
-      nom: "SHORT TRIP TO 1720 ft",
-      dateDebut: "2 juillet 2024",
-      rapport: "rapport5.xlsx",
-    },
-    {
-      nom: 'Drilling section 16"',
-      dateDebut: "1 juillet 2024",
-      rapport: "rapport6.xlsx",
-    },
-  ];
+  // Récupérer la liste des rapports
+  useEffect(() => {
+    const fetchRapports = async () => {
+      try {
+        const response = await axios.get('http://localhost:8000/api/rapports/');
+        setRapports(response.data);
+      } catch (error) {
+        console.error("Erreur lors de la récupération des rapports:", error);
+      }
+    };
+    fetchRapports();
+  }, []);
 
-  const handleExcelClick = (rapport) => {
-    alert(`Vous avez cliqué sur : ${rapport}`);
+  const handleExcelClick = (fichierExcel) => {
+    if (fichierExcel) {
+      window.open(`http://localhost:8000${fichierExcel}`, '_blank');
+    }
   };
 
   return (
@@ -66,7 +50,7 @@ const Rapports = () => {
         <div className="relative w-full max-w-xl">
           <input
             type="text"
-            placeholder="Rechercher un projet..."
+            placeholder="Rechercher un rapport..."
             className="px-4 py-2 pr-10 w-full rounded-md bg-transparent border border-gray-300 focus:outline-none focus:ring-1 focus:ring-orange-400"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -90,29 +74,29 @@ const Rapports = () => {
 
       {/* En-tête du tableau */}
       <div className="grid grid-cols-3 bg-[#F9F9F9] text-gray-700 font-semibold px-2 py-3 rounded-t-md">
-        <div className="px-14">Opérations</div>
-        <div className="px-14">Date</div>
         <div className="px-14">Rapport</div>
+        <div className="px-14">Date</div>
+        <div className="px-14">Fichier</div>
       </div>
 
-      {/* Liste filtrée */}
-      {projets
-        .filter((projet) =>
-          projet.nom.toLowerCase().includes(searchTerm.toLowerCase())
+      {/* Liste filtrée des rapports */}
+      {rapports
+        .filter((rapport) =>
+          rapport.operation.toLowerCase().includes(searchTerm.toLowerCase())
         )
-        .map((projet, index) => (
+        .map((rapport, index) => (
           <div
             key={index}
             className="grid grid-cols-3 bg-white py-3 shadow-sm border-b border-gray-100"
           >
-            <div className="px-14">{projet.nom}</div>
-            <div className="px-14">{projet.dateDebut}</div>
+            <div className="px-14">{rapport.operation}</div>
+            <div className="px-14">{rapport.date}</div>
             <div className="px-14">
               <img
                 src={excelIcon}
                 alt="Excel"
                 className="w-6 h-6 cursor-pointer"
-                onClick={() => handleExcelClick(projet.rapport)}
+                onClick={() => handleExcelClick(rapport.fichier_excel)}
                 title="Voir le fichier Excel"
               />
             </div>
@@ -121,23 +105,7 @@ const Rapports = () => {
 
       {/* Popup */}
       {showPopup && (
-        <div className="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded shadow-md">
-            <h2 className="text-lg font-semibold mb-4">Importer un rapport</h2>
-            <p>Fonctionnalité à venir...</p>
-            <button
-              onClick={() => setShowPopup(false)}
-              className="mt-4 px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600"
-            >
-              Fermer
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Popup */}
-      {showPopup && (
-        <Pop_Up_1_Rapport onClose={() => setShowPopup(false)} /> // Pass the `onClose` function to close the popup
+        <Pop_Up_1_Rapport onClose={() => setShowPopup(false)} />
       )}
     </div>
   );
