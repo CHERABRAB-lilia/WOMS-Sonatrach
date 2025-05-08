@@ -85,6 +85,106 @@ def login_user(request):
     return JsonResponse({"error": "Invalid request method"}, status=405)
 
 
+@csrf_exempt
+def import_excel(request):
+    if request.method != 'POST':
+        return JsonResponse({"error": "Method not allowed"}, status=405)
+
+    if not request.FILES.get('file'):
+        return JsonResponse({"error": "No file uploaded"}, status=400)
+
+    try:
+        excel_file = request.FILES['file']
+        user_id = request.POST.get('user_id')
+        projet_id = request.POST.get('projet_id')
+        probleme = request.POST.get('probleme', '')
+        solution = request.POST.get('solution', '')
+
+        if not user_id or not projet_id:
+            return JsonResponse({"error": "User ID and Project ID are required"}, status=400)
+
+        # Charger le fichier Excel pour lecture des données
+        wb = openpyxl.load_workbook(excel_file)
+        sheet = wb.active
+
+        target_fields = {
+            "Depth @ 24h :": {"found": False, "value": ""},
+            "Planned Day :": {"found": False, "value": ""},
+            "Actual Day :": {"found": False, "value": ""},
+            "PLANNED OPERATIONS:": {"found": False, "value": ""},
+            "Daily Cost:": {"found": False, "value": ""}
+        }
+
+        for row in sheet.iter_rows(values_only=True):
+            row_text = "|".join([str(cell).strip() for cell in row if cell is not None])
+            for field in target_fields:
+                if field in row_text:
+                    field_index = row_text.index(field)
+                    remaining_text = row_text[field_index + len(field):]
+                    if "|" in remaining_text:
+                        value = remaining_text.split("|")[1].strip()
+                        if value:
+                            target_fields[field]["value"] = value
+                            target_fields[field]["found"] = True
+
+        # Lire le fichier comme binaire
+        excel_file.seek(0)  # repositionner le curseur du fichier
+        excel_bytes = excel_file.read()
+
+        rapport = Rapport(
+            utilisateur_id=user_id,
+            forage_projet_id=projet_id,
+            date_creation=timezone.now().date(),
+            phase="",
+            operation=target_fields["PLANNED OPERATIONS:"]["value"],
+            profondeur=float(target_fields["Depth @ 24h :"]["value"]) if target_fields["Depth @ 24h :"]["value"] else None,
+            cout=Decimal(target_fields["Daily Cost:"]["value"].replace(',', '.')) if target_fields["Daily Cost:"]["value"] else Decimal('0.00'),
+            jour_actuel=int(target_fields["Actual Day :"]["value"]) if target_fields["Actual Day :"]["value"] else 0,
+            jour_planifie=int(target_fields["Planned Day :"]["value"]) if target_fields["Planned Day :"]["value"] else 0,
+            probleme=probleme,
+            solution=solution,
+            fichier_excel=excel_bytes  # Enregistrement en binaire
+        )
+
+        # Récupération du projet et de la prévision
+        projet = projet_id
+        prevision = Prevision.objects.get(projet__id=projet)
+
+        try:
+            operation = Operation.objects.get(
+                prevision=prevision,
+                nom_operation=rapport.operation
+            )
+
+            rapport.phase = operation.phase
+            rapport.save()
+
+            operation.temps_operation_actual += 1
+            operation.cout_operation_actual += rapport.cout
+            operation.save()
+
+        except Operation.DoesNotExist:
+            rapport.save()  # Sauvegarder même si l'opération n'existe pas
+
+        return JsonResponse({
+            "status": "success",
+            "rapport_id": rapport.id,
+            "data": {
+                "operation": rapport.operation,
+                "profondeur": rapport.profondeur,
+                "cout": str(rapport.cout),
+                "jour_actuel": rapport.jour_actuel,
+                "jour_planifie": rapport.jour_planifie,
+                "date_creation": rapport.date_creation.strftime("%Y-%m-%d")
+            }
+        })
+
+    except Exception as e:
+        return JsonResponse({
+            "status": "error",
+            "message": f"Erreu r: {str(e)}"
+        }, status=500)
+
 
 
 
@@ -95,7 +195,7 @@ def login_user(request):
 
 
 @csrf_exempt
-def import_excel(request):
+def import_excel1(request):
     if request.method != 'POST':
         return JsonResponse({"error": "Method not allowed"}, status=405)
         
@@ -109,15 +209,15 @@ def import_excel(request):
         probleme = request.POST.get('probleme', '')
         solution = request.POST.get('solution', '')
         
-        # Validate required fields
+        # Vérification des champs requis
         if not user_id or not projet_id:
             return JsonResponse({"error": "User ID and Project ID are required"}, status=400)
 
-        # Parse the Excel file
+        # Lecture du fichier Excel avec openpyxl
         wb = openpyxl.load_workbook(excel_file)
         sheet = wb.active
         
-        # Configuration des champs à rechercher
+        # Champs à extraire
         target_fields = {
             "Depth @ 24h :": {"found": False, "value": ""},
             "Planned Day :": {"found": False, "value": ""},
@@ -126,29 +226,24 @@ def import_excel(request):
             "Daily Cost:": {"found": False, "value": ""}
         }
         
-        # Stratégie de recherche améliorée
         for row in sheet.iter_rows(values_only=True):
             row_text = "|".join([str(cell).strip() for cell in row if cell is not None])
-            
-            # Recherche pour chaque champ
             for field in target_fields:
                 if field in row_text:
                     field_index = row_text.index(field)
                     remaining_text = row_text[field_index + len(field):]
-                    
-                    # Extraction de la valeur (premier élément non vide après le label)
                     if "|" in remaining_text:
                         value = remaining_text.split("|")[1].strip()
-                        if value:  # Ne prend que les valeurs non vides
+                        if value:
                             target_fields[field]["value"] = value
                             target_fields[field]["found"] = True
-        
-        # Create the Rapport instance
+
+        # Création de l'objet Rapport avec fichier binaire
         rapport = Rapport(
             utilisateur_id=user_id,
             forage_projet_id=projet_id,
             date_creation=timezone.now().date(),
-            phase="",  # You may need to extract this from Excel or set a default
+            phase="",
             operation=target_fields["PLANNED OPERATIONS:"]["value"],
             profondeur=float(target_fields["Depth @ 24h :"]["value"]) if target_fields["Depth @ 24h :"]["value"] else None,
             cout=Decimal(target_fields["Daily Cost:"]["value"].replace(',', '.')) if target_fields["Daily Cost:"]["value"] else Decimal('0.00'),
@@ -156,7 +251,7 @@ def import_excel(request):
             jour_planifie=int(target_fields["Planned Day :"]["value"]) if target_fields["Planned Day :"]["value"] else 0,
             probleme=probleme,
             solution=solution,
-            fichier_excel=excel_file
+            fichier_excel=excel_file.read()  # Stocké comme binaire
         )
         rapport.save()
         
@@ -178,8 +273,6 @@ def import_excel(request):
             "status": "error",
             "message": f"Erreur: {str(e)}"
         }, status=500)
-    
-
 
 
     
@@ -417,7 +510,7 @@ def liste_projets(request):
         return JsonResponse(data, safe=False)
 
 
-@csrf_exempt  # tu peux l'enlever si tu ne fais que du GET
+@csrf_exempt 
 def get_prevision_by_projet(request, projet_id):
     if request.method == 'GET':
         try:

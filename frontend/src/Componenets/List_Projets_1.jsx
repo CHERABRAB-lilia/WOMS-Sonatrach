@@ -4,6 +4,7 @@ import axios from "axios"; // Make sure axios is imported
 import plusIcon from "../Images/Plus.svg";
 import searchIcon from "../Images/Search.svg";
 import PopUp1Projet from "../Componenets/Pop_Up_1_Projet";
+import excelIcon from "../Images/Excel.svg";
 
 export default function ListProjets1() {
   // All hooks must be inside the component function
@@ -33,7 +34,7 @@ export default function ListProjets1() {
   const handleProjetClick = (projet) => {
     navigate(`/rapport/${projet.id}`, { state: { projectId: projet.id } });
   };
-  
+
   const getStatusStyle = (status) => {
     switch (status) {
       case "en_cours":
@@ -105,12 +106,13 @@ export default function ListProjets1() {
         </button>
       </div>
 
-      <div className="grid grid-cols-5 bg-[#F9F9F9] text-gray-700 font-semibold px-2 py-3 rounded-t-md">
-        <div className="px-14">Nom projet</div>
-        <div className="px-14">Lieu</div>
-        <div className="px-14">Puit</div>
-        <div className="px-14">Date Début</div>
-        <div className="px-14">Status</div>
+      <div className="grid grid-cols-6 bg-[#F9F9F9] text-gray-700 font-semibold px-2 py-2 rounded-t-md">
+        <div className="px-10">Nom projet</div>
+        <div className="px-10">Lieu</div>
+        <div className="px-10">Puit</div>
+        <div className="px-10">Date Début</div>
+        <div className="px-10">Prévision</div>
+        <div className="px-10">Status</div>
       </div>
 
       {loading ? (
@@ -132,15 +134,24 @@ export default function ListProjets1() {
           return (
             <div
               key={projet.id}
-              className="grid grid-cols-5 bg-white py-3 shadow-sm border-b border-gray-100 cursor-pointer hover:bg-gray-50"
-             /* onClick={() => handleProjetClick(projet)}*/
-             onClick={() => handleClick(projet.id)} 
+              className="grid grid-cols-6 bg-white py-3 shadow-sm border-b border-gray-100 cursor-pointer hover:bg-gray-50"
+             onClick={() => handleProjetClick(projet)}
+              
             >
-              <div className="px-14">{projet.nom}</div>
-              <div className="px-14">{projet.lieu}</div>
-              <div className="px-14">{projet.puit}</div>
-              <div className="px-14">{projet.dateDebut}</div>
-              <div className="px-10 flex items-center justify-center h-full">
+              <div className="px-10">{projet.nom}</div>
+              <div className="px-10">{projet.lieu}</div>
+              <div className="px-10">{projet.puit}</div>
+              <div className="px-10">{projet.dateDebut}</div>
+              <div className="h-full flex justify-center items-center">
+                <img
+                  src={excelIcon}
+                  alt="Prévision Excel"
+                  className="w-6 h-6 cursor-pointer hover:scale-110 transition-transform"
+                  onClick={() => handleClick(projet.id)}
+                />
+              </div>
+
+              <div className="px-6 flex items-center justify-center h-full">
                 <div
                   className="flex items-center justify-center w-32 py-1 rounded-xl"
                   style={{ backgroundColor: bgColor }}

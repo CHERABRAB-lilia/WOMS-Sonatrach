@@ -78,5 +78,5 @@ class Rapport(models.Model):
     jour_planifie = models.IntegerField()
     probleme = models.TextField(blank=True, null=True) #to allow null 
     solution = models.TextField(blank=True, null=True)
-    fichier_excel = models.FileField(upload_to='rapports_excels/', blank=True, null=True, help_text="Upload the Excel file for this rapport")
+    fichier_excel = models.BinaryField()
 
