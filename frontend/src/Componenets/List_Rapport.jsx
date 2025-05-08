@@ -57,7 +57,7 @@ const Rapports = () => {
   };
 
   return (
-    <div className="p-6 bg-white max-w-6xl mx-auto rounded-lg shadow">
+    <div className="p-6 bg-white max-w-6xl mx-auto rounded-lg ">
       <h1 className="text-2xl font-bold mb-2">FRG-HM-001</h1>
       <p className="text-gray-500 mb-6">1 juillet 2024 - FFF-1</p>
 
@@ -82,14 +82,14 @@ const Rapports = () => {
             onClick={() => setShowPopup(true)}
             className="flex items-center gap-2 bg-[#EC8C34] w-1/5 text-white px-4 py-2 rounded-md hover:bg-orange-600"
           >
-            <img src={plusIcon} alt="Créer" className="h-4 w-4" />
+            <img src={plusIcon} alt="" className="h-4 w-4" />
             <span>Importer rapport</span>
           </button>
         )}
       </div>
 
       {/* En-tête du tableau */}
-      <div className="grid grid-cols-3 bg-[#F9F9F9] text-gray-700 font-semibold px-2 py-3 rounded-t-md">
+      <div className="grid grid-cols-3 bg-[#F9F9F9] text-gray-700 font-semibold px-4 py-4 rounded-t-md">
         <div className="px-14">Opérations</div>
         <div className="px-14">Date</div>
         <div className="px-14">Rapport</div>

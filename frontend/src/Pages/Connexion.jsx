@@ -24,7 +24,7 @@ const Connexion = () => {
           navigate("/projet_1");
           break;
         case "chef":
-          navigate("/SideBar"); // Add a specific route for chefs
+          navigate("/dashboard"); // Add a specific route for chefs
           break;
         case "top_manager":
           navigate("/SideBar");

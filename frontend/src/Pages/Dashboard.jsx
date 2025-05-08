@@ -1,6 +1,8 @@
 import React from "react";
 import NavBar from "../Componenets/NavBar";
 import SideBar from "../Componenets/SideBar";
+import DashboardCards from "../Componenets/Dashbord_cards";
+
 const Dashboard = () => {
   return (
     <div className="flex h-screen">
@@ -10,7 +12,7 @@ const Dashboard = () => {
         <NavBar />
         {/* Contenu de la page */}
         <div className="p-6 bg-white h-full overflow-auto">
-          <h>Hello </h>
+          <DashboardCards/>
         </div>
       </div>
     </div>

@@ -9,9 +9,12 @@ import Projets_2 from "./Pages/Projets_2";
 import Rapports from "./Pages/Rapports";
 import PrevisionPage from "./Pages/Prevision";
 import SideBar from "./Componenets/SideBar";
-
 import NavBar from "./Componenets/NavBar";
 import User from "./Pages/Users";
+import Profile from "./Pages/Profile"; // Importez le composant Profile
+import DashboardDetails from './Componenets/DashboardDetails';
+import DashboardDetailsPage from './Pages/DashboardDetails';
+
 
 function App() {
   return (
@@ -24,8 +27,9 @@ function App() {
         <Route path="/rapport/:nomProjet" element={<Rapports />} />
         <Route path="/prevision/:projetId" element={<PrevisionPage />} />
         <Route path="/SideBar" element={<SideBar />} />
-
+        <Route path="/projet/:id" element={<DashboardDetailsPage />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/profile" element={<Profile />} /> {/* Ajout de la route pour Profile */}
       </Routes>
     </Router>
   );

@@ -18,7 +18,7 @@ export default function Pop_Up_2_Rapport({ onClose }) {
         <div className="border-t bg-[#515151] opacity-70 my-4"></div>
         <div className="flex flex-col items-center justify-center h-full">
           <h2 className="font-bold text-lg text-gray-700 mt-4 mb-10">
-            Utilisateur créé avec succès
+            Rapport ajouté avec succès
           </h2>
           <img src={valideIcon} alt="Valide" className="w-16 h-16" />
         </div>

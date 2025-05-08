@@ -130,7 +130,7 @@ export default function ListProjets1() {
             onClick={() => setShowPopup(true)}
             className="flex items-center gap-2 bg-[#EC8C34] w-1/5 text-white px-4 py-2 rounded-md hover:bg-orange-600"
           >
-            <img src={plusIcon} alt="Créer" className="h-4 w-4" />
+            <img src={plusIcon} alt="" className="h-4 w-4" />
             <span>Créer projet</span>
           </button>
         )}
@@ -177,7 +177,10 @@ export default function ListProjets1() {
                   src={excelIcon}
                   alt="Prévision Excel"
                   className="w-6 h-6 cursor-pointer hover:scale-110 transition-transform"
-                  onClick={() => handleClick(projet.id)}
+                  onClick={(e) => {
+                    e.stopPropagation(); // Empêche l’appel de handleProjetClick
+                    handleClick(projet.id); // Ta fonction spécifique à l’Excel
+                  }}
                 />
               </div>
 
