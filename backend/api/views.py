@@ -1,7 +1,7 @@
 import base64
 import io
 from django.utils import timezone 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import traceback
 from django.http import HttpResponse
 from django.http import JsonResponse
@@ -20,6 +20,8 @@ import json
 from .models import Utilisateur
 from django.http import JsonResponse
 from .models import Utilisateur
+from django.contrib.auth import logout
+from django.shortcuts import redirect
 from .models import ProjetForage, Prevision, Operation
 import pandas as pd
 import json
@@ -47,6 +49,50 @@ def json_response(data, status=200):
 def home(reqest):
     return HttpResponse("This is the home page")
 
+
+
+@csrf_exempt
+def add_user(request):
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
+            nom = data.get('nom')
+            prenom = data.get('prenom')
+            email = data.get('email')
+            password = data.get('password')
+            role = data.get('role')
+
+            # Validate required fields
+            if not nom or not prenom or not email or not password or not role:
+                return JsonResponse({"error": "Tous les champs sont obligatoires"}, status=400)
+
+            # Check if user already exists
+            if Utilisateur.objects.filter(email=email).exists():
+                return JsonResponse({"error": "L'email existe déjà"}, status=400)
+
+            # Create and save the new user with a hashed password
+            user = Utilisateur(
+                nom=nom,
+                prenom=prenom,
+                email=email,
+                role=role
+            )
+            user.set_password(password)  # Hash the password
+            user.save()
+
+            return JsonResponse({
+                "message": "Utilisateur créé avec succès",
+                "user_id": user.id,
+                "email": user.email,
+                "role": user.role
+            }, status=201)
+
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "Invalid JSON data"}, status=400)
+
+    return JsonResponse({"error": "Invalid request method"}, status=405)
+
+
 @csrf_exempt
 def login_user(request):
     if request.method == 'POST':
@@ -61,7 +107,7 @@ def login_user(request):
                 user = Utilisateur.objects.get(email=email)
                 
                 # Use check_password instead of direct comparison
-                if check_password(password, user.mdp):
+                if user.check_password(password):
                     logging.debug("Login successful")
                     return JsonResponse({
                         "message": "Login successful",
@@ -84,118 +130,9 @@ def login_user(request):
 
     return JsonResponse({"error": "Invalid request method"}, status=405)
 
-
+'''
 @csrf_exempt
 def import_excel(request):
-    if request.method != 'POST':
-        return JsonResponse({"error": "Method not allowed"}, status=405)
-
-    if not request.FILES.get('file'):
-        return JsonResponse({"error": "No file uploaded"}, status=400)
-
-    try:
-        excel_file = request.FILES['file']
-        user_id = request.POST.get('user_id')
-        projet_id = request.POST.get('projet_id')
-        probleme = request.POST.get('probleme', '')
-        solution = request.POST.get('solution', '')
-
-        if not user_id or not projet_id:
-            return JsonResponse({"error": "User ID and Project ID are required"}, status=400)
-
-        # Charger le fichier Excel pour lecture des données
-        wb = openpyxl.load_workbook(excel_file)
-        sheet = wb.active
-
-        target_fields = {
-            "Depth @ 24h :": {"found": False, "value": ""},
-            "Planned Day :": {"found": False, "value": ""},
-            "Actual Day :": {"found": False, "value": ""},
-            "PLANNED OPERATIONS:": {"found": False, "value": ""},
-            "Daily Cost:": {"found": False, "value": ""}
-        }
-
-        for row in sheet.iter_rows(values_only=True):
-            row_text = "|".join([str(cell).strip() for cell in row if cell is not None])
-            for field in target_fields:
-                if field in row_text:
-                    field_index = row_text.index(field)
-                    remaining_text = row_text[field_index + len(field):]
-                    if "|" in remaining_text:
-                        value = remaining_text.split("|")[1].strip()
-                        if value:
-                            target_fields[field]["value"] = value
-                            target_fields[field]["found"] = True
-
-        # Lire le fichier comme binaire
-        excel_file.seek(0)  # repositionner le curseur du fichier
-        excel_bytes = excel_file.read()
-
-        rapport = Rapport(
-            utilisateur_id=user_id,
-            forage_projet_id=projet_id,
-            date_creation=timezone.now().date(),
-            phase="",
-            operation=target_fields["PLANNED OPERATIONS:"]["value"],
-            profondeur=float(target_fields["Depth @ 24h :"]["value"]) if target_fields["Depth @ 24h :"]["value"] else None,
-            cout=Decimal(target_fields["Daily Cost:"]["value"].replace(',', '.')) if target_fields["Daily Cost:"]["value"] else Decimal('0.00'),
-            jour_actuel=int(target_fields["Actual Day :"]["value"]) if target_fields["Actual Day :"]["value"] else 0,
-            jour_planifie=int(target_fields["Planned Day :"]["value"]) if target_fields["Planned Day :"]["value"] else 0,
-            probleme=probleme,
-            solution=solution,
-            fichier_excel=excel_bytes  # Enregistrement en binaire
-        )
-
-        # Récupération du projet et de la prévision
-        projet = projet_id
-        prevision = Prevision.objects.get(projet__id=projet)
-
-        try:
-            operation = Operation.objects.get(
-                prevision=prevision,
-                nom_operation=rapport.operation
-            )
-
-            rapport.phase = operation.phase
-            rapport.save()
-
-            operation.temps_operation_actual += 1
-            operation.cout_operation_actual += rapport.cout
-            operation.save()
-
-        except Operation.DoesNotExist:
-            rapport.save()  # Sauvegarder même si l'opération n'existe pas
-
-        return JsonResponse({
-            "status": "success",
-            "rapport_id": rapport.id,
-            "data": {
-                "operation": rapport.operation,
-                "profondeur": rapport.profondeur,
-                "cout": str(rapport.cout),
-                "jour_actuel": rapport.jour_actuel,
-                "jour_planifie": rapport.jour_planifie,
-                "date_creation": rapport.date_creation.strftime("%Y-%m-%d")
-            }
-        })
-
-    except Exception as e:
-        return JsonResponse({
-            "status": "error",
-            "message": f"Erreu r: {str(e)}"
-        }, status=500)
-
-
-
-
-
-
-
-
-
-
-@csrf_exempt
-def import_excel1(request):
     if request.method != 'POST':
         return JsonResponse({"error": "Method not allowed"}, status=405)
         
@@ -214,7 +151,7 @@ def import_excel1(request):
             return JsonResponse({"error": "User ID and Project ID are required"}, status=400)
 
         # Lecture du fichier Excel avec openpyxl
-        wb = openpyxl.load_workbook(excel_file)
+        wb = openpyxl.load_workbook(excel_file, data_only=True)
         sheet = wb.active
         
         # Champs à extraire
@@ -226,10 +163,46 @@ def import_excel1(request):
             "Daily Cost:": {"found": False, "value": ""}
         }
         
-        for row in sheet.iter_rows(values_only=True):
-            row_text = "|".join([str(cell).strip() for cell in row if cell is not None])
+        # Fonction pour nettoyer les valeurs extraites
+        def clean_value(value):
+            if value is None:
+                return ""
+            
+            # Convertir en chaîne
+            value_str = str(value).strip()
+            
+            # Si c'est une référence à une formule (commence par '=')
+            if value_str.startswith("='") and "'!" in value_str:
+                return ""  # Ignorer les références de formules
+                
+            # Nettoyer les chaînes numériques
+            if isinstance(value, (int, float)):
+                return str(value)
+                
+            return value_str
+        
+        for row in sheet.iter_rows():
+            row_values = []
+            for cell in row:
+                # Utiliser la valeur de la cellule, pas sa formule
+                cell_value = cell.value
+                row_values.append(clean_value(cell_value))
+                
+                # Chercher directement dans les cellules les champs cibles
+                for field in target_fields:
+                    if isinstance(cell_value, str) and field in cell_value:
+                        # Vérifier si la valeur est dans la cellule suivante
+                        col_idx = cell.column
+                        if col_idx < len(row):
+                            next_cell = row[col_idx]
+                            if next_cell.value is not None:
+                                target_fields[field]["value"] = clean_value(next_cell.value)
+                                target_fields[field]["found"] = True
+            
+            # Recherche alternative dans la ligne complète
+            row_text = "|".join([str(val) for val in row_values if val])
             for field in target_fields:
-                if field in row_text:
+                if field in row_text and not target_fields[field]["found"]:
                     field_index = row_text.index(field)
                     remaining_text = row_text[field_index + len(field):]
                     if "|" in remaining_text:
@@ -237,7 +210,53 @@ def import_excel1(request):
                         if value:
                             target_fields[field]["value"] = value
                             target_fields[field]["found"] = True
-
+        
+        # Recherche spécifique pour Daily Cost (peut être dans une autre feuille ou format)
+        for sheet_name in wb.sheetnames:
+            sheet = wb[sheet_name]
+            for row in sheet.iter_rows():
+                for cell in row:
+                    if cell.value and isinstance(cell.value, str) and "Daily Cost" in cell.value:
+                        # Chercher la valeur dans la cellule à droite
+                        if cell.column < sheet.max_column:
+                            next_cell = sheet.cell(row=cell.row, column=cell.column + 1)
+                            if next_cell.value is not None:
+                                cost_value = clean_value(next_cell.value)
+                                if cost_value:
+                                    target_fields["Daily Cost:"]["value"] = cost_value
+                                    target_fields["Daily Cost:"]["found"] = True
+        
+        # Traitement des valeurs numériques
+        profondeur = None
+        if target_fields["Depth @ 24h :"]["value"]:
+            try:
+                profondeur = float(target_fields["Depth @ 24h :"]["value"].replace(',', '.'))
+            except ValueError:
+                profondeur = None
+        
+        cout = Decimal('0.00')
+        if target_fields["Daily Cost:"]["value"]:
+            try:
+                # Nettoyer la valeur de coût (supprimer les caractères non numériques sauf point/virgule)
+                cout_str = ''.join(c for c in target_fields["Daily Cost:"]["value"] if c.isdigit() or c in '.,')
+                cout = Decimal(cout_str.replace(',', '.'))
+            except (ValueError, InvalidOperation):
+                cout = Decimal('0.00')
+        
+        jour_actuel = 0
+        if target_fields["Actual Day :"]["value"]:
+            try:
+                jour_actuel = int(float(target_fields["Actual Day :"]["value"]))
+            except ValueError:
+                jour_actuel = 0
+        
+        jour_planifie = 0
+        if target_fields["Planned Day :"]["value"]:
+            try:
+                jour_planifie = int(float(target_fields["Planned Day :"]["value"]))
+            except ValueError:
+                jour_planifie = 0
+        
         # Création de l'objet Rapport avec fichier binaire
         rapport = Rapport(
             utilisateur_id=user_id,
@@ -245,15 +264,45 @@ def import_excel1(request):
             date_creation=timezone.now().date(),
             phase="",
             operation=target_fields["PLANNED OPERATIONS:"]["value"],
-            profondeur=float(target_fields["Depth @ 24h :"]["value"]) if target_fields["Depth @ 24h :"]["value"] else None,
-            cout=Decimal(target_fields["Daily Cost:"]["value"].replace(',', '.')) if target_fields["Daily Cost:"]["value"] else Decimal('0.00'),
-            jour_actuel=int(target_fields["Actual Day :"]["value"]) if target_fields["Actual Day :"]["value"] else 0,
-            jour_planifie=int(target_fields["Planned Day :"]["value"]) if target_fields["Planned Day :"]["value"] else 0,
+            profondeur=profondeur,
+            cout=cout,
+            jour_actuel=jour_actuel,
+            jour_planifie=jour_planifie,
             probleme=probleme,
             solution=solution,
             fichier_excel=excel_file.read()  # Stocké comme binaire
         )
         rapport.save()
+        
+        # ========== NOUVEAU CODE ==========
+        # Récupération du projet et de sa prévision
+        projet = projet_id
+        print("ID du projet depuis le rapport :", projet)
+        prevision = Prevision.objects.get(projet__id=projet)
+        print("Prévision trouvée :", prevision)
+        
+        # Recherche de l'opération correspondante
+        try:
+            operation = Operation.objects.get(
+                prevision=prevision,
+                nom_operation=rapport.operation
+            )
+            
+            # Mise à jour de la phase du rapport
+            rapport.phase = operation.phase
+            rapport.save()
+            
+            # Calcul de la différence de jours
+            operation.temps_operation_actual += 1
+            
+            # Mise à jour de l'opération avec les valeurs actuelles
+            operation.cout_operation_actual += rapport.cout
+            operation.save()
+            
+        except Operation.DoesNotExist:
+            # Si l'opération n'est pas trouvée, on laisse les valeurs par défaut
+            pass
+        # ========== FIN NOUVEAU CODE ==========
         
         return JsonResponse({
             "status": "success", 
@@ -267,15 +316,276 @@ def import_excel1(request):
                 "date_creation": rapport.date_creation.strftime("%Y-%m-%d")
             }
         })
-        
+    
     except Exception as e:
+        # Journalisation détaillée de l'erreur
+        import traceback
+        print(f"Erreur dans import_excel1: {str(e)}")
+        print(traceback.format_exc())
+        
+        return JsonResponse({
+            "status": "error",
+            "message": f"Erreur: {str(e)}"
+        }, status=500)
+'''
+def user_logout(request):
+    logout(request)  # This clears the session and logs out the user
+    return redirect('/')  # Redirect to login page
+
+@csrf_exempt
+def import_excel(request):
+    if request.method != 'POST':
+        return JsonResponse({"error": "Method not allowed"}, status=405)
+        
+    if not request.FILES.get('file'):
+        return JsonResponse({"error": "No file uploaded"}, status=400)
+    
+    try:
+        excel_file = request.FILES['file']
+        user_id = request.POST.get('user_id')
+        projet_id = request.POST.get('projet_id')
+        probleme = request.POST.get('probleme', '')
+        solution = request.POST.get('solution', '')
+        
+        # Vérification des champs requis
+        if not user_id or not projet_id:
+            return JsonResponse({"error": "User ID and Project ID are required"}, status=400)
+
+        # Lecture du fichier Excel avec openpyxl
+        wb = openpyxl.load_workbook(excel_file, data_only=True)
+        sheet = wb.active
+        
+        # Champs à extraire
+        target_fields = {
+            "Depth @ 24h :": {"found": False, "value": ""},
+            "Planned Day :": {"found": False, "value": ""},
+            "Actual Day :": {"found": False, "value": ""},
+            "PLANNED OPERATIONS:": {"found": False, "value": ""},
+            "PLANNED OPERATION:": {"found": False, "value": ""},  # Ajout de la variante sans 'S'
+            "Daily Cost:": {"found": False, "value": ""}
+        }
+        
+        # Fonction pour nettoyer les valeurs extraites
+        def clean_value(value):
+            if value is None:
+                return ""
+            
+            # Convertir en chaîne
+            value_str = str(value).strip()
+            
+            # Si c'est une référence à une formule (commence par '=')
+            if value_str.startswith("='") and "'!" in value_str:
+                return ""  # Ignorer les références de formules
+                
+            # Nettoyer les chaînes numériques
+            if isinstance(value, (int, float)):
+                return str(value)
+            
+            # Si c'est la chaîne 'None' ou 'null'
+            if value_str.lower() in ('none', 'null'):
+                return ""
+                
+            return value_str
+        
+        for row in sheet.iter_rows():
+            row_values = []
+            for cell in row:
+                # Utiliser la valeur de la cellule, pas sa formule
+                cell_value = cell.value
+                row_values.append(clean_value(cell_value))
+                
+                # Chercher directement dans les cellules les champs cibles
+                for field in target_fields:
+                    if isinstance(cell_value, str) and field in cell_value:
+                        # Vérifier si la valeur est dans la cellule suivante
+                        col_idx = cell.column
+                        if col_idx < len(row):
+                            next_cell = row[col_idx]
+                            if next_cell.value is not None:
+                                target_fields[field]["value"] = clean_value(next_cell.value)
+                                target_fields[field]["found"] = True
+            
+            # Recherche alternative dans la ligne complète
+            row_text = "|".join([str(val) for val in row_values if val])
+            for field in target_fields:
+                if field in row_text and not target_fields[field]["found"]:
+                    field_index = row_text.index(field)
+                    remaining_text = row_text[field_index + len(field):]
+                    if "|" in remaining_text:
+                        value = remaining_text.split("|")[1].strip()
+                        if value:
+                            target_fields[field]["value"] = value
+                            target_fields[field]["found"] = True
+        
+        # Recherche spécifique pour Daily Cost et Planned Operation (peut être dans une autre feuille ou format)
+        for sheet_name in wb.sheetnames:
+            sheet = wb[sheet_name]
+            for row in sheet.iter_rows():
+                for cell in row:
+                    if cell.value and isinstance(cell.value, str):
+                        # Recherche Daily Cost
+                        if "Daily Cost" in cell.value:
+                            # Chercher la valeur dans la cellule à droite
+                            if cell.column < sheet.max_column:
+                                next_cell = sheet.cell(row=cell.row, column=cell.column + 1)
+                                if next_cell.value is not None:
+                                    cost_value = clean_value(next_cell.value)
+                                    if cost_value:
+                                        target_fields["Daily Cost:"]["value"] = cost_value
+                                        target_fields["Daily Cost:"]["found"] = True
+                        
+                        # Recherche Planned Operation (les deux variantes)
+                        if "PLANNED OPERATION" in cell.value:
+                            # Chercher la valeur dans la cellule à droite
+                            if cell.column < sheet.max_column:
+                                next_cell = sheet.cell(row=cell.row, column=cell.column + 1)
+                                if next_cell.value is not None:
+                                    op_value = clean_value(next_cell.value)
+                                    if op_value:
+                                        # Si c'est PLANNED OPERATIONS: avec S
+                                        if "OPERATIONS" in cell.value:
+                                            target_fields["PLANNED OPERATIONS:"]["value"] = op_value
+                                            target_fields["PLANNED OPERATIONS:"]["found"] = True
+                                        # Si c'est PLANNED OPERATION: sans S
+                                        else:
+                                            target_fields["PLANNED OPERATION:"]["value"] = op_value
+                                            target_fields["PLANNED OPERATION:"]["found"] = True
+                        
+                        # Recherche directe spécifique pour le format comme dans l'image
+                        if cell.value == "PLANNED OPERATION:":
+                            # Lire toute la ligne pour trouver l'opération
+                            for col_idx in range(cell.column + 1, sheet.max_column + 1):
+                                op_cell = sheet.cell(row=cell.row, column=col_idx)
+                                if op_cell.value and op_cell.value.strip():
+                                    target_fields["PLANNED OPERATION:"]["value"] = str(op_cell.value).strip()
+                                    target_fields["PLANNED OPERATION:"]["found"] = True
+                                    break
+        
+        # Traitement des valeurs numériques
+        profondeur = None
+        if target_fields["Depth @ 24h :"]["value"]:
+            try:
+                profondeur = float(target_fields["Depth @ 24h :"]["value"].replace(',', '.'))
+            except ValueError:
+                profondeur = None
+        
+        cout = Decimal('0.00')
+        if target_fields["Daily Cost:"]["value"]:
+            try:
+                # Nettoyer la valeur de coût (supprimer les caractères non numériques sauf point/virgule)
+                cout_str = ''.join(c for c in target_fields["Daily Cost:"]["value"] if c.isdigit() or c in '.,')
+                cout = Decimal(cout_str.replace(',', '.'))
+            except (ValueError, InvalidOperation):
+                cout = Decimal('0.00')
+        
+        jour_actuel = 0
+        if target_fields["Actual Day :"]["value"]:
+            try:
+                jour_actuel = int(float(target_fields["Actual Day :"]["value"]))
+            except ValueError:
+                jour_actuel = 0
+        
+        jour_planifie = 0
+        if target_fields["Planned Day :"]["value"]:
+            try:
+                jour_planifie = int(float(target_fields["Planned Day :"]["value"]))
+            except ValueError:
+                jour_planifie = 0
+        
+        # Déterminer l'opération (utiliser la valeur avec ou sans 'S')
+        operation_value = ""
+        if target_fields["PLANNED OPERATIONS:"]["value"]:
+            operation_value = target_fields["PLANNED OPERATIONS:"]["value"]
+        elif target_fields["PLANNED OPERATION:"]["value"]:
+            operation_value = target_fields["PLANNED OPERATION:"]["value"]
+        
+        # Nettoyage et formattage de l'opération
+        operation_value = operation_value.strip()
+        
+        # Afficher pour débogage
+        print(f"Opération trouvée: '{operation_value}'")
+        
+        # Création de l'objet Rapport avec fichier binaire
+        rapport = Rapport(
+            utilisateur_id=user_id,
+            forage_projet_id=projet_id,
+            date_creation=timezone.now().date(),
+            phase="",
+            operation=operation_value,
+            profondeur=profondeur,
+            cout=cout,
+            jour_actuel=jour_actuel,
+            jour_planifie=jour_planifie,
+            probleme=probleme,
+            solution=solution,
+            fichier_excel=excel_file.read()  # Stocké comme binaire
+        )
+        rapport.save()
+        
+        # ========== NOUVEAU CODE ==========
+        # Récupération du projet et de sa prévision
+        projet = projet_id
+        print("ID du projet depuis le rapport :", projet)
+        prevision = Prevision.objects.get(projet__id=projet)
+        print("Prévision trouvée :", prevision)
+        
+        # Recherche de l'opération correspondante
+        try:
+            operation = Operation.objects.get(
+                prevision=prevision,
+                nom_operation=rapport.operation
+            )
+            
+            # Mise à jour de la phase du rapport
+            rapport.phase = operation.phase
+            rapport.save()
+            
+            # Calcul de la différence de jours
+            operation.temps_operation_actual += 1
+            
+            # Mise à jour de l'opération avec les valeurs actuelles
+            operation.cout_operation_actual += rapport.cout
+            operation.save()
+            
+        except Operation.DoesNotExist:
+            # Si l'opération n'est pas trouvée, on laisse les valeurs par défaut
+            pass
+        # ========== FIN NOUVEAU CODE ==========
+        
+        return JsonResponse({
+            "status": "success", 
+            "rapport_id": rapport.id,
+            "data": {
+                "operation": rapport.operation,
+                "profondeur": rapport.profondeur,
+                "cout": str(rapport.cout),
+                "jour_actuel": rapport.jour_actuel,
+                "jour_planifie": rapport.jour_planifie,
+                "date_creation": rapport.date_creation.strftime("%Y-%m-%d")
+            }
+        })
+    
+    except Exception as e:
+        # Journalisation détaillée de l'erreur
+        import traceback
+        print(f"Erreur dans import_excel1: {str(e)}")
+        print(traceback.format_exc())
+        
+        # Debug des valeurs trouvées
+        print("Valeurs trouvées dans le fichier Excel:")
+        for field, data in target_fields.items():
+            print(f"  {field}: {data['found']} -> '{data['value']}'")
+        
         return JsonResponse({
             "status": "error",
             "message": f"Erreur: {str(e)}"
         }, status=500)
 
 
-    
+
+
+@csrf_exempt
+
 
 
 # creer le rapport dans la base de données
@@ -325,7 +635,7 @@ def creer_rapport(request):
             utilisateur_id=utilisateur_id,
             forage_projet_id=projet_id,
             date_creation=timezone.now().date(),
-            phase="12",  # Comme spécifié
+            phase="",  # Comme spécifié
             operation=target_fields["PLANNED OPERATIONS:"],
             profondeur=float(target_fields["Depth @ 24h :"]) if target_fields["Depth @ 24h :"] else None,
             cout=float(target_fields["Daily Cost:"]) if target_fields["Daily Cost:"] else 0,
@@ -336,6 +646,55 @@ def creer_rapport(request):
             fichier_excel=fichier_excel
         )
         
+
+
+
+                # ========== NOUVEAU CODE ==========
+        # Récupération du projet et de sa prévision
+        projet = Rapport.forage_projet_id
+        print("ID du projet depuis le rapport :", projet)
+        prevision = Prevision.objects.get(projet__id=projet)
+        print("Prévision trouvée :", prevision)
+        
+        # Recherche de l'opération correspondante
+        try:
+            operation = Operation.objects.get(
+                prevision=prevision,
+                nom_operation=rapport.operation
+            )
+            
+            # Mise à jour de la phase du rapport
+            rapport.phase = operation.phase
+            rapport.save()
+            
+            # Calcul de la différence de jours
+            diff_jours=diff_jours+1
+            
+            
+            # Mise à jour de l'opération avec les valeurs actuelles
+            operation.cout_operation_actual = rapport.cout
+            operation.temps_operation_actual = diff_jours if diff_jours > 0 else 0
+            operation.save()
+            
+        except Operation.DoesNotExist:
+            # Si l'opération n'est pas trouvée, on laisse les valeurs par défaut
+            pass
+        # ========== FIN NOUVEAU CODE ==========
+        
+        return JsonResponse({
+            "status": "success",
+            "rapport_id": rapport.id,
+            "data": {
+                "phase": rapport.phase,
+                "operation": rapport.operation,
+                "profondeur": rapport.profondeur,
+                "cout": rapport.cout,
+                "jour_actuel": rapport.jour_actuel,
+                "jour_planifie": rapport.jour_planifie
+            }
+        })
+    
+
         return JsonResponse({
             "status": "success",
             "rapport_id": rapport.id,
@@ -591,3 +950,20 @@ def get_prevision_by_projet(request, projet_id):
     else:
         from django.http import JsonResponse
         return JsonResponse({'error': 'Méthode non autorisée.'}, status=405)
+
+@csrf_exempt
+def liste_utilisateurs(request):
+    if request.method == 'GET':
+        users = Utilisateur.objects.all()
+        data = []
+        
+        for user in users:
+            data.append({
+                'id': user.id,
+                'nom': user.nom,
+                'prenom': user.prenom,
+                'email': user.email,
+                'role': user.role,
+            })
+        
+        return JsonResponse(data, safe=False)

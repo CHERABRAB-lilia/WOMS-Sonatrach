@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { FaSearch, FaFileExcel, FaUpload } from "react-icons/fa";
+import { FaBeer } from "react-icons/fa";
 import excelIcon from "../Images/Excel.svg";
 import plusIcon from "../Images/Plus.svg";
 import searchIcon from "../Images/Search.svg";
@@ -9,6 +10,18 @@ import axios from "axios";
 const Rapports = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [showPopup, setShowPopup] = useState(false);
+
+  // get current user role
+  const [currentUser, setCurrentUser] = useState(null);
+  // Get the current user and project
+  useEffect(() => {
+    const userData = {
+      id: localStorage.getItem("userId"),
+      role: localStorage.getItem("userRole"),
+    };
+
+    setCurrentUser(userData);
+  }, []);
 
   const projets = [
     {
@@ -64,13 +77,15 @@ const Rapports = () => {
             className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5"
           />
         </div>
-        <button
-          onClick={() => setShowPopup(true)}
-          className="flex items-center gap-2 bg-[#EC8C34] w-1/5 text-white px-4 py-2 rounded-md hover:bg-orange-600"
-        >
-          <img src={plusIcon} alt="Créer" className="h-4 w-4" />
-          <span>Importer rapport</span>
-        </button>
+        {currentUser?.role === "ingenieur" && (
+          <button
+            onClick={() => setShowPopup(true)}
+            className="flex items-center gap-2 bg-[#EC8C34] w-1/5 text-white px-4 py-2 rounded-md hover:bg-orange-600"
+          >
+            <img src={plusIcon} alt="Créer" className="h-4 w-4" />
+            <span>Importer rapport</span>
+          </button>
+        )}
       </div>
 
       {/* En-tête du tableau */}

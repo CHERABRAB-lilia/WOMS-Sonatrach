@@ -7,6 +7,17 @@ import PopUp1Projet from "../Componenets/Pop_Up_1_Projet";
 import excelIcon from "../Images/Excel.svg";
 
 export default function ListProjets1() {
+  const [currentUser, setCurrentUser] = useState(null);
+  // Get the current user and project
+  useEffect(() => {
+    const userData = {
+      id: localStorage.getItem("userId"),
+      role: localStorage.getItem("userRole"),
+    };
+
+    setCurrentUser(userData);
+  }, []);
+
   // All hooks must be inside the component function
   const [showPopup, setShowPopup] = useState(false);
   const [projets, setProjets] = useState([]);
@@ -75,6 +86,23 @@ export default function ListProjets1() {
   const handleClick = (projetId) => {
     navigate(`/prevision/${projetId}`);
   };
+  // to change the status
+  const handleStatusChange = async (projetId, newStatus) => {
+    try {
+      await axios.put(`http://127.0.0.1:8000/api/projets/${projetId}/`, {
+        status: newStatus,
+      });
+      setProjets((prevProjets) =>
+        prevProjets.map((projet) =>
+          projet.id === projetId ? { ...projet, status: newStatus } : projet
+        )
+      );
+    } catch (err) {
+      console.error("Erreur lors de la mise à jour du status :", err);
+      alert("Échec de la mise à jour du statut.");
+    }
+  };
+
   return (
     <div className="p-6 bg-white max-w-6xl mx-auto relative">
       {showPopup && <PopUp1Projet onClose={() => setShowPopup(false)} />}
@@ -97,13 +125,15 @@ export default function ListProjets1() {
             className="absolute right-3 top-1/2 transform -translate-y-1/2 w-5 h-5"
           />
         </div>
-        <button
-          onClick={() => setShowPopup(true)}
-          className="flex items-center gap-2 bg-[#EC8C34] w-1/5 text-white px-4 py-2 rounded-md hover:bg-orange-600"
-        >
-          <img src={plusIcon} alt="Créer" className="h-4 w-4" />
-          <span>Créer projet</span>
-        </button>
+        {currentUser?.role === "chef" && (
+          <button
+            onClick={() => setShowPopup(true)}
+            className="flex items-center gap-2 bg-[#EC8C34] w-1/5 text-white px-4 py-2 rounded-md hover:bg-orange-600"
+          >
+            <img src={plusIcon} alt="Créer" className="h-4 w-4" />
+            <span>Créer projet</span>
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-6 bg-[#F9F9F9] text-gray-700 font-semibold px-2 py-2 rounded-t-md">
@@ -121,11 +151,11 @@ export default function ListProjets1() {
         </div>
       ) : error ? (
         <div className="text-red-500 text-center py-4">
-          Error loading projects: {error}
+          Erreur lors du chargement des projets :{error}
         </div>
       ) : projets.length === 0 ? (
         <div className="text-gray-500 text-center py-4">
-          No projects found. Create your first project!
+          Aucun projet trouvé. Créez votre premier projet !
         </div>
       ) : (
         projets.map((projet) => {
@@ -151,22 +181,44 @@ export default function ListProjets1() {
                 />
               </div>
 
-              <div className="px-6 flex items-center justify-center h-full">
-                <div
-                  className="flex items-center justify-center w-32 py-1 rounded-xl"
-                  style={{ backgroundColor: bgColor }}
-                >
+              <div className="px-10 flex items-center justify-center h-full">
+                {currentUser?.role === "ingenieur" ? (
                   <div
-                    className="w-2 h-2 rounded-full mr-2"
-                    style={{ backgroundColor: color }}
-                  />
-                  <span
-                    className="text-sm font-medium"
-                    style={{ color: color }}
+                    className="flex items-center justify-center w-32 py-1 rounded-xl"
+                    style={{ backgroundColor: bgColor }}
                   >
-                    {text}
-                  </span>
-                </div>
+                    <select
+                      value={projet.status}
+                      onChange={(e) =>
+                        handleStatusChange(projet.id, e.target.value)
+                      }
+                      className="text-sm font-medium bg-transparent outline-none appearance-none cursor-pointer w-full text-center"
+                      style={{
+                        color: color,
+                      }}
+                    >
+                      <option value="en_cours">En cours</option>
+                      <option value="termine">Terminé</option>
+                      <option value="suspendu">Suspendu</option>
+                    </select>
+                  </div>
+                ) : (
+                  <div
+                    className="flex items-center justify-center w-32 py-1 rounded-xl"
+                    style={{ backgroundColor: bgColor }}
+                  >
+                    <div
+                      className="w-2 h-2 rounded-full mr-2"
+                      style={{ backgroundColor: color }}
+                    />
+                    <span
+                      className="text-sm font-medium"
+                      style={{ color: color }}
+                    >
+                      {text}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           );
