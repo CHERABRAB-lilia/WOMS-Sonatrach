@@ -16,10 +16,13 @@ function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/" element={<User />} />
+        <Route path="/" element={<Connexion />} />
+        <Route path="/adduser" element={<User />} />
         <Route path="/projet_1" element={<Projets_1 />} />
         <Route path="/projet_2" element={<Projets_2 />} />
         <Route path="/rapport/:nomProjet" element={<Rapports />} />
+        <Route path="/SideBar" element={<SideBar />} />
+
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/profile" element={<Profile />} /> {/* Ajout de la route pour Profile */}
       </Routes>

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import annulerIcon from "../Images/Annuler.svg";
 import axios from "axios";
-import Pop_Up_2_Rapport from "./Pop_Up_2_Rapport"; 
+import Pop_Up_2_Rapport from "./Pop_Up_2_Rapport";
 
 export default function Pop_Up_1_User({ onClose, onUserAdded }) {
   const [formData, setFormData] = useState({
@@ -31,7 +31,7 @@ export default function Pop_Up_1_User({ onClose, onUserAdded }) {
     }
 
     try {
-      await axios.post("http://127.0.0.1:8000/api/users/", formData);
+      await axios.post("http://127.0.0.1:8000/api/add_user/", formData);
       onUserAdded();
       setShowSuccessPopup(true); // Affiche le popup de succès
     } catch (error) {
@@ -101,8 +101,9 @@ export default function Pop_Up_1_User({ onClose, onUserAdded }) {
                 className="w-full border border-gray-300 rounded px-4 py-2"
               >
                 <option value="">Sélectionner un rôle</option>
-                <option value="Ingénieur">Ingénieur</option>
-                <option value="Top Manager">Top Manager</option>
+                <option value="top_manager">Top Manager</option>
+                <option value="chef">Chef de projet</option>
+                <option value="ingenieur">Ingénieur</option>
               </select>
             </div>
           </form>

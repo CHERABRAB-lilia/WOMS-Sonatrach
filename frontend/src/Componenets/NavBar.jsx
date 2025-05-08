@@ -26,7 +26,10 @@ export default function NavBar() {
       </div>
       
       {/* Gray line below navbar */}
-      <div className="w-full h-[1px]" style={{ backgroundColor: '#E4E4E4' }}></div>
+      <div
+        className="w-full h-[1px]"
+        style={{ backgroundColor: "#E4E4E4" }}
+      ></div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.db import models
 from django.utils import timezone
 from django.contrib.auth.hashers import make_password, check_password
@@ -8,7 +9,7 @@ class Utilisateur(models.Model):
     ROLE_CHOICES = [
         ('ingenieur', 'Ingénieur'),
         ('top_manager', 'Top Manager'),
-        ('chef', 'Chef'),
+        ('chef', 'Chef de projet'),
     ]
     nom = models.CharField(max_length=100)
     prenom = models.CharField(max_length=100)
@@ -60,8 +61,8 @@ class Operation(models.Model):
     phase = models.CharField(max_length=1000)
     cout_operation_prev = models.DecimalField(max_digits=20, decimal_places=4)
     temps_operation_prev = models.IntegerField()
-    cout_operation_actual = models.DecimalField(max_digits=20, decimal_places=4,null=True, blank=True)
-    temps_operation_actual = models.IntegerField(null=True, blank=True)
+    cout_operation_actual = models.DecimalField(max_digits=20, decimal_places=4,default=Decimal('0.00'))
+    temps_operation_actual = models.IntegerField(default=0)
     
 
 
