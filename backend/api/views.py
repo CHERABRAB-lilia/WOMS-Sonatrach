@@ -21,13 +21,16 @@ from .models import Utilisateur
 from django.http import JsonResponse
 from .models import Utilisateur
 from django.contrib.auth import logout
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from .models import ProjetForage, Prevision, Operation
 import pandas as pd
 import json
 import math
 import numpy as np
 from django.http import HttpResponse
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+from rest_framework import status
 
 # Ajoutez cet encodeur JSON personnalisé au début de votre fichier views.py
 class CustomJSONEncoder(json.JSONEncoder):
@@ -967,3 +970,111 @@ def liste_utilisateurs(request):
             })
         
         return JsonResponse(data, safe=False)
+
+@csrf_exempt
+@api_view(['PUT'])
+def update_projet(request, pk):
+    try:
+        # Récupérer le projet avec l'ID spécifié
+        projet = ProjetForage.objects.get(id=pk)  # Changé API_PROJETFORAGE en ProjetForage et ID en id
+        
+        # Mettre à jour le statut
+        if 'status' in request.data:
+            projet.status = request.data['status']  # Changé STATUS en status
+            projet.save()
+            
+            return Response({
+                'message': 'Statut mis à jour avec succès',
+                'status': projet.status
+            })
+        else:
+            return Response({
+                'error': 'Le statut est requis'
+            }, status=status.HTTP_400_BAD_REQUEST)
+            
+    except ProjetForage.DoesNotExist:
+        return Response({
+            'error': 'Projet non trouvé'
+        }, status=status.HTTP_404_NOT_FOUND)
+    except Exception as e:
+        return Response({
+            'error': str(e)
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+#recuperer la liste des rapports d'un projet 
+@csrf_exempt
+def liste_rapports(request):
+    if request.method == 'GET':
+        rapports = Rapport.objects.all().order_by('-date_creation')
+        print(f"Nombre de rapports trouvés : {rapports.count()}")
+        data = []
+        
+        for rapport in rapports:
+            print(f"Traitement du rapport {rapport.id}")
+            data.append({
+                'id': rapport.id,
+                'operation': rapport.operation,
+                'date': rapport.date_creation.strftime('%d %B %Y'),
+                'fichier_excel': rapport.fichier_excel.url if rapport.fichier_excel else None
+            })
+        
+        print(f"Données à retourner : {data}")
+        return JsonResponse(data, safe=False)
+    
+@csrf_exempt
+def get_rapports_projet(request, projet_id):
+    """
+    API pour récupérer la liste des rapports d'un projet donné.
+    """
+    if request.method == 'GET':
+        try:
+            projet = get_object_or_404(ProjetForage, id=projet_id)
+            rapports = Rapport.objects.filter(forage_projet=projet).order_by('-date_creation')
+
+            rapports_data = []
+            for rapport in rapports:
+                nom_rapport = {rapport.operation}
+                date_formatee = rapport.date_creation.strftime('%d/%m/%Y')
+
+                rapports_data.append({
+                    'id': rapport.id,
+                    'operation': rapport.operation,
+                    'date': date_formatee,
+                    'fichier_url': f"/api/rapports/{rapport.id}/telecharger/"
+                })
+
+            return JsonResponse(rapports_data, safe=False)
+        
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
+
+    else:
+        return JsonResponse({'error': 'Méthode non autorisée'}, status=405)
+
+@api_view(['GET'])
+def telecharger_rapport_excel(request, rapport_id):
+    """
+    API pour télécharger le fichier Excel d'un rapport
+    """
+    try:
+        rapport = get_object_or_404(Rapport, id=rapport_id)
+        
+        # Prépare la réponse HTTP avec le fichier binaire
+        response = HttpResponse(
+            rapport.fichier_excel,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        
+        # Définit le nom du fichier à télécharger
+        date_str = rapport.date_creation.strftime('%Y%m%d')
+        filename = f"rapport_{rapport.phase}_{date_str}.xlsx"
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        
+        return response
+    
+    except Exception as e:
+        return Response(
+            {'error': str(e)}, 
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )

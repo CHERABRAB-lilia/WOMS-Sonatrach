@@ -16,4 +16,9 @@ urlpatterns = [
     path('api/liste_utilisateurs/', views.liste_utilisateurs, name='liste_utilisateurs'),
     path('api/creer-rapport/', views.creer_rapport, name='creer_rapport'),
     path('api/prevision/<int:projet_id>/', get_prevision_by_projet, name='get_prevision_by_projet'),
+    path('api/projets/update/<int:pk>/', views.update_projet, name='update_projet'),
+    path('api/rapports/', views.liste_rapports, name='liste_rapports'),
+    path('api/projets/<int:projet_id>/rapports/', views.get_rapports_projet, name='api_rapports_projet'),
+    path('api/rapports/<int:rapport_id>/telecharger/', views.telecharger_rapport_excel, name='api_telecharger_rapport'),
+
 ]

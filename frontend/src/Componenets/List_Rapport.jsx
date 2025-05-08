@@ -1,59 +1,81 @@
 import React, { useState, useEffect } from "react";
 import { FaSearch, FaFileExcel, FaUpload } from "react-icons/fa";
-import { FaBeer } from "react-icons/fa";
 import excelIcon from "../Images/Excel.svg";
 import plusIcon from "../Images/Plus.svg";
 import searchIcon from "../Images/Search.svg";
 import Pop_Up_1_Rapport from "./Pop_Up_1_Rapport";
 import axios from "axios";
+import { useParams } from "react-router-dom"; // Assurez-vous d'avoir react-router-dom installé
+import { useLocation } from 'react-router-dom';
 
 const Rapports = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [showPopup, setShowPopup] = useState(false);
-
-  // get current user role
+  const [rapports, setRapports] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
+  const [currentProject, setCurrentProject] = useState(null); // Add project state
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const location = useLocation();
+  const projectId = location.state?.projectId;
+
+  // Récupérer l'ID du projet depuis l'URL si vous utilisez react-router
+  // Si vous ne l'avez pas dans l'URL, ajustez selon votre besoin
+  //const { projetId } = useParams(); // Ou définissez-le directement comme const projetId = "votre_id_projet";
+
+  // Get current user role
   // Get the current user and project
   useEffect(() => {
+    // Get user data from localStorage
     const userData = {
       id: localStorage.getItem("userId"),
+      name: localStorage.getItem("userName"),
       role: localStorage.getItem("userRole"),
+      email: localStorage.getItem("userEmail"),
     };
 
     setCurrentUser(userData);
-  }, []);
 
-  const projets = [
-    {
-      nom: 'DRILLING 12"1/4 SECTION',
-      dateDebut: "6 juillet 2024",
-      rapport: "rapport1.xlsx",
-    },
-    {
-      nom: "RIG UP WELL HEAD AND BOP",
-      dateDebut: "5 juillet 2024",
-      rapport: "rapport2.xlsx",
-    },
-    { nom: "LOGGING", dateDebut: "4 juillet 2024", rapport: "rapport3.xlsx" },
-    {
-      nom: 'POOH DRILL STRING 16" TO SURFACE',
-      dateDebut: "3 juillet 2024",
-      rapport: "rapport4.xlsx",
-    },
-    {
-      nom: "SHORT TRIP TO 1720 ft",
-      dateDebut: "2 juillet 2024",
-      rapport: "rapport5.xlsx",
-    },
-    {
-      nom: 'Drilling section 16"',
-      dateDebut: "1 juillet 2024",
-      rapport: "rapport6.xlsx",
-    },
-  ];
+    // Get project data (you might need to fetch this from an API or pass as prop)
+    const projectData = {
+      id: projectId, // From URL params
+      // Add other project fields if needed
+    };
+    setCurrentProject(projectData);
 
-  const handleExcelClick = (rapport) => {
-    alert(`Vous avez cliqué sur : ${rapport}`);
+    console.log("Current User Data:", userData);
+    console.log("Current Project ID:", projectId);
+  }, [projectId]);
+  // Récupérer la liste des rapports
+  useEffect(() => {
+    // Fonction pour charger les rapports
+    const fetchRapports = async () => {
+      try {
+        setLoading(true);
+        // Vérifier si projetId est disponible
+        if (!projectId) {
+          console.error("ID du projet non disponible");
+          setError("ID du projet non disponible");
+          setLoading(false);
+          return;
+        }
+        
+        const response = await axios.get(`http://127.0.0.1:8000/api/projets/${projectId}/rapports/`);
+        setRapports(response.data);
+        setLoading(false);
+      } catch (err) {
+        setError('Erreur lors du chargement des rapports');
+        setLoading(false);
+        console.error('Erreur:', err);
+      }
+    };
+
+    fetchRapports();
+  }, [projectId]);
+
+  const handleDownload = (rapportId) => {
+    // Redirection vers l'API de téléchargement
+    window.location.href = `http://127.0.0.1:8000/api/rapports/${rapportId}/telecharger/`;
   };
 
   return (
@@ -66,7 +88,7 @@ const Rapports = () => {
         <div className="relative w-full max-w-xl">
           <input
             type="text"
-            placeholder="Rechercher un projet..."
+            placeholder="Rechercher un rapport..."
             className="px-4 py-2 pr-10 w-full rounded-md bg-transparent border border-gray-300 focus:outline-none focus:ring-1 focus:ring-orange-400"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -88,56 +110,74 @@ const Rapports = () => {
         )}
       </div>
 
+      {/* Affichage du chargement ou de l'erreur */}
+      {loading && (
+        <div className="text-center py-4">Chargement des rapports...</div>
+      )}
+      
+      {error && (
+        <div className="text-center py-4 text-red-500">{error}</div>
+      )}
+
       {/* En-tête du tableau */}
-      <div className="grid grid-cols-3 bg-[#F9F9F9] text-gray-700 font-semibold px-4 py-4 rounded-t-md">
-        <div className="px-14">Opérations</div>
-        <div className="px-14">Date</div>
-        <div className="px-14">Rapport</div>
-      </div>
-
-      {/* Liste filtrée */}
-      {projets
-        .filter((projet) =>
-          projet.nom.toLowerCase().includes(searchTerm.toLowerCase())
-        )
-        .map((projet, index) => (
-          <div
-            key={index}
-            className="grid grid-cols-3 bg-white py-3 shadow-sm border-b border-gray-100"
-          >
-            <div className="px-14">{projet.nom}</div>
-            <div className="px-14">{projet.dateDebut}</div>
-            <div className="px-14">
-              <img
-                src={excelIcon}
-                alt="Excel"
-                className="w-6 h-6 cursor-pointer"
-                onClick={() => handleExcelClick(projet.rapport)}
-                title="Voir le fichier Excel"
-              />
-            </div>
+      {!loading && !error && (
+        <>
+          <div className="grid grid-cols-4 bg-[#F9F9F9] text-gray-700 font-semibold px-2 py-3 rounded-t-md">
+            <div className="px-8">Rapport</div>
+            <div className="px-8">Opération</div>
+            <div className="px-8">Date</div>
+            <div className="px-8">Fichier</div>
           </div>
-        ))}
 
-      {/* Popup */}
-      {showPopup && (
-        <div className="fixed inset-0 bg-black bg-opacity-30 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded shadow-md">
-            <h2 className="text-lg font-semibold mb-4">Importer un rapport</h2>
-            <p>Fonctionnalité à venir...</p>
-            <button
-              onClick={() => setShowPopup(false)}
-              className="mt-4 px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600"
-            >
-              Fermer
-            </button>
-          </div>
-        </div>
+          {/* Liste filtrée des rapports */}
+          {rapports.length === 0 ? (
+            <div className="text-center py-6 text-gray-500">Aucun rapport disponible pour ce projet.</div>
+          ) : (
+            rapports
+              .filter((rapport) =>
+                rapport.nom ? rapport.nom.toLowerCase().includes(searchTerm.toLowerCase()) : true
+              )
+              .map((rapport, index) => (
+                <div
+                  key={rapport.id || index}
+                  className="grid grid-cols-4 bg-white py-3 shadow-sm border-b border-gray-100"
+                >
+                  <div className="px-8">{rapport.id || "Sans titre"}</div>
+                  <div className="px-8">{rapport.operation || "Sans titre"}</div>
+                  <div className="px-8">{rapport.date || "Date non disponible"}</div>
+                  <div className="px-8">
+                    <img
+                      src={excelIcon}
+                      alt="Excel"
+                      className="w-6 h-6 cursor-pointer"
+                      onClick={() => handleDownload(rapport.id)}
+                      title="Télécharger le fichier Excel"
+                    />
+                  </div>
+                </div>
+              ))
+          )}
+        </>
       )}
 
       {/* Popup */}
       {showPopup && (
-        <Pop_Up_1_Rapport onClose={() => setShowPopup(false)} /> // Pass the `onClose` function to close the popup
+        <Pop_Up_1_Rapport 
+          projetId={projectId} 
+          onClose={() => setShowPopup(false)} 
+          onSuccess={() => {
+            // Recharger les rapports après ajout d'un nouveau
+            const fetchRapports = async () => {
+              try {
+                const response = await axios.get(`http://127.0.0.1:8000/api/projets/${projectId}/rapports/`);
+                setRapports(response.data);
+              } catch (err) {
+                console.error('Erreur lors du rechargement des rapports:', err);
+              }
+            };
+            fetchRapports();
+          }}
+        />
       )}
     </div>
   );
