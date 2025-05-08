@@ -16,11 +16,19 @@ export default function ListUsers() {
     fetchUsers();
   }, []);
 
+  // get the currecnt user id
+  const userData = {
+    id: localStorage.getItem("userId"),
+  };
+
   const fetchUsers = async () => {
     try {
       const res = await axios.get(
-        "http://127.0.0.1:8000/api/liste_utilisateurs/"
+        `http://127.0.0.1:8000/api/liste_utilisateurs/?current_user_id=${localStorage.getItem(
+          "userId"
+        )}`
       );
+
       setUsers(res.data);
     } catch (err) {
       console.error("Erreur lors de la récupération des utilisateurs", err);

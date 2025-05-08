@@ -117,7 +117,7 @@ def user_logout(request):
 
 
 
-
+'''
 
 @csrf_exempt
 def import_excel(request):
@@ -242,7 +242,106 @@ def import_excel(request):
         }, status=500)
     
 
+'''
+@csrf_exempt
+def import_excel(request):
+    if request.method != 'POST':
+        return JsonResponse({"error": "Method not allowed"}, status=405)
 
+    if not request.FILES.get('file'):
+        return JsonResponse({"error": "No file uploaded"}, status=400)
+
+    try:
+        excel_file = request.FILES['file']
+        user_id = request.POST.get('user_id')
+        projet_id = request.POST.get('projet_id')
+        probleme = request.POST.get('probleme', '')
+        solution = request.POST.get('solution', '')
+
+        if not user_id or not projet_id:
+            return JsonResponse({"error": "User ID and Project ID are required"}, status=400)
+
+        # Charger le fichier Excel pour lecture des données
+        wb = openpyxl.load_workbook(excel_file)
+        sheet = wb.active
+
+        target_fields = {
+            "Depth @ 24h :": {"found": False, "value": ""},
+            "Planned Day :": {"found": False, "value": ""},
+            "Actual Day :": {"found": False, "value": ""},
+            "PLANNED OPERATIONS:": {"found": False, "value": ""},
+            "Daily Cost:": {"found": False, "value": ""}
+        }
+
+        for row in sheet.iter_rows(values_only=True):
+            row_text = "|".join([str(cell).strip() for cell in row if cell is not None])
+            for field in target_fields:
+                if field in row_text:
+                    field_index = row_text.index(field)
+                    remaining_text = row_text[field_index + len(field):]
+                    if "|" in remaining_text:
+                        value = remaining_text.split("|")[1].strip()
+                        if value:
+                            target_fields[field]["value"] = value
+                            target_fields[field]["found"] = True
+
+        # Lire le fichier comme binaire
+        excel_file.seek(0)  # repositionner le curseur du fichier
+        excel_bytes = excel_file.read()
+
+        rapport = Rapport(
+            utilisateur_id=user_id,
+            forage_projet_id=projet_id,
+            date_creation=timezone.now().date(),
+            phase="",
+            operation=target_fields["PLANNED OPERATIONS:"]["value"],
+            profondeur=float(target_fields["Depth @ 24h :"]["value"]) if target_fields["Depth @ 24h :"]["value"] else None,
+            cout=Decimal(target_fields["Daily Cost:"]["value"].replace(',', '.')) if target_fields["Daily Cost:"]["value"] else Decimal('0.00'),
+            jour_actuel=int(target_fields["Actual Day :"]["value"]) if target_fields["Actual Day :"]["value"] else 0,
+            jour_planifie=int(target_fields["Planned Day :"]["value"]) if target_fields["Planned Day :"]["value"] else 0,
+            probleme=probleme,
+            solution=solution,
+            fichier_excel=excel_bytes  # Enregistrement en binaire
+        )
+
+        # Récupération du projet et de la prévision
+        projet = projet_id
+        prevision = Prevision.objects.get(projet__id=projet)
+
+        try:
+            operation = Operation.objects.get(
+                prevision=prevision,
+                nom_operation=rapport.operation
+            )
+
+            rapport.phase = operation.phase
+            rapport.save()
+
+            operation.temps_operation_actual += 1
+            operation.cout_operation_actual += rapport.cout
+            operation.save()
+
+        except Operation.DoesNotExist:
+            rapport.save()  # Sauvegarder même si l'opération n'existe pas
+
+        return JsonResponse({
+            "status": "success",
+            "rapport_id": rapport.id,
+            "data": {
+                "operation": rapport.operation,
+                "profondeur": rapport.profondeur,
+                "cout": str(rapport.cout),
+                "jour_actuel": rapport.jour_actuel,
+                "jour_planifie": rapport.jour_planifie,
+                "date_creation": rapport.date_creation.strftime("%Y-%m-%d")
+            }
+        })
+
+    except Exception as e:
+        return JsonResponse({
+            "status": "error",
+            "message": f"Erreur: {str(e)}"
+        }, status=500)
 
     
 
@@ -395,7 +494,8 @@ def creer_projet_avec_prevision(request):
                 'lieu': request.POST.get('lieu'),
                 'nom_puit': request.POST.get('nom_puit'),
                 'ingenieur_id': request.POST.get('ingenieur_id'),
-                'date_projet': request.POST.get('date_projet')
+                'date_projet': request.POST.get('date_projet'),
+                'affected_user': request.POST.get('affected_user'),
             }
             
             for field, value in required_fields.items():
@@ -414,7 +514,8 @@ def creer_projet_avec_prevision(request):
                 lieu=required_fields['lieu'],
                 nom_puit=required_fields['nom_puit'],
                 created_by_id=required_fields['ingenieur_id'],
-                date_projet=required_fields['date_projet']
+                date_projet=required_fields['date_projet'],
+                affected_user_id=request.POST.get('affected_user'),
             )
             print(f"Projet créé - ID: {projet.id}")
 
@@ -504,7 +605,7 @@ def creer_projet_avec_prevision(request):
                 'error': str(e),
                 'details': 'Voir les logs serveur pour plus de détails'
             }, status=400)
-        
+        '''    
 # recuperer la liste des projets
 @csrf_exempt
 def liste_projets(request):
@@ -524,21 +625,69 @@ def liste_projets(request):
             })
         
         return JsonResponse(data, safe=False)
-    
+        '''
+
+
+
+@csrf_exempt
+def liste_projets(request):
+    if request.method == 'GET':
+        current_user_id = request.GET.get('current_user_id')
+
+        if not current_user_id:
+            return JsonResponse({'error': 'current_user_id is required'}, status=400)
+
+        try:
+            current_user = Utilisateur.objects.get(id=current_user_id)
+        except Utilisateur.DoesNotExist:
+            return JsonResponse({'error': 'Utilisateur non trouvé'}, status=404)
+
+        if current_user.role == 'ingenieur':
+            projets = ProjetForage.objects.filter(affected_user_id=current_user.id)
+        elif current_user.role == 'chef':
+            projets = ProjetForage.objects.filter(created_by_id=current_user.id)
+        elif current_user.role == 'top_manager':
+            projets = ProjetForage.objects.all()
+        else:
+            projets = ProjetForage.objects.none()
+
+        projets = projets.select_related('prevision', 'created_by')  # Optimisation des requêtes
+
+        data = []
+        for projet in projets:
+            data.append({
+                'id': projet.id,
+                'nom': projet.nom_projet,
+                'lieu': projet.lieu,
+                'puit': projet.nom_puit,
+                'dateDebut': projet.date_projet.strftime('%Y-%m-%d'),
+                'status': projet.status,
+                'created_by': f"{projet.created_by.nom} {projet.created_by.prenom}"
+            })
+
+        return JsonResponse(data, safe=False)
+
+
 # recuperer la liste des utilisateurs
 @csrf_exempt
 def liste_utilisateurs(request):
     if request.method == 'GET':
-        users = Utilisateur.objects.all()
-        data = []
-        
-        for user in users:
-            data.append({
+        current_user_id = request.GET.get('current_user_id')
+
+        if current_user_id is not None:
+            users = Utilisateur.objects.exclude(id=current_user_id)
+        else:
+            users = Utilisateur.objects.all()
+
+        data = [
+            {
                 'id': user.id,
                 'nom': user.nom,
                 'prenom': user.prenom,
                 'email': user.email,
                 'role': user.role,
-            })
-        
+            }
+            for user in users
+        ]
+
         return JsonResponse(data, safe=False)

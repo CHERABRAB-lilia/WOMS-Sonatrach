@@ -24,15 +24,39 @@ export default function ListProjets1() {
   const [error, setError] = useState(null);
   const navigate = useNavigate();
 
+  // get the currecnt user id
+  const userData = {
+    id: localStorage.getItem("userId"),
+  };
+
+  console.log("heeeeeeeeeeeeeeel", userData.id);
   // useEffect must be inside the component
   useEffect(() => {
+    // Better error handling
     const fetchProjets = async () => {
       try {
-        const response = await axios.get("http://127.0.0.1:8000/api/projets/");
-        setProjets(response.data);
+        const userId = localStorage.getItem("userId");
+        if (!userId) {
+          throw new Error("User ID not found in localStorage");
+        }
+
+        const response = await axios.get("http://127.0.0.1:8000/api/projets/", {
+          params: {
+            current_user_id: userId,
+          },
+        });
+
+        if (response.data && Array.isArray(response.data)) {
+          setProjets(response.data);
+        } else {
+          throw new Error("Invalid response format");
+        }
       } catch (err) {
-        setError(err.message);
-        console.error("Error fetching projects:", err);
+        console.error("Error fetching projects:", {
+          message: err.message,
+          response: err.response?.data,
+        });
+        setError(err.response?.data?.error || err.message);
       } finally {
         setLoading(false);
       }
@@ -150,6 +174,7 @@ export default function ListProjets1() {
                   >
                     <select
                       value={projet.status}
+                      onClick={(e) => e.stopPropagation()} // This prevents the row click
                       onChange={(e) =>
                         handleStatusChange(projet.id, e.target.value)
                       }

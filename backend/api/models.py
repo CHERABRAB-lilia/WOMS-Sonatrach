@@ -35,7 +35,6 @@ class ProjetForage(models.Model):
         (SUSPENDU, 'Suspendu'),
         (TERMINE, 'Terminé'),
     ]
-
     # so we can dipslay to the user only projects created by him
     created_by = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name='projets') 
     nom_projet = models.CharField(max_length=100)
@@ -47,6 +46,15 @@ class ProjetForage(models.Model):
         choices=STATUS_CHOICES,
         default=EN_COURS
     )
+
+    affected_user = models.ForeignKey(
+        Utilisateur,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='projets_assignés'
+    )
+
+
 
 # when we create the project and import the prevision it will be stocked here
 class Prevision(models.Model):
@@ -79,5 +87,6 @@ class Rapport(models.Model):
     jour_planifie = models.IntegerField()
     probleme = models.TextField(blank=True, null=True) #to allow null 
     solution = models.TextField(blank=True, null=True)
-    fichier_excel = models.FileField(upload_to='rapports_excels/', blank=True, null=True, help_text="Upload the Excel file for this rapport")
+    fichier_excel = models.BinaryField()
+    #fichier_excel = models.FileField(upload_to='rapports_excels/', blank=True, null=True, help_text="Upload the Excel file for this rapport")
 

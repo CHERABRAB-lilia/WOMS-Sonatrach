@@ -17,6 +17,7 @@ export default function Pop_Up_1_Rapport({ onClose }) {
   const fileInputRef = useRef(null);
   const location = useLocation();
   const projectId = location.state?.projectId;
+
   // Get the current user and project
   useEffect(() => {
     // Get user data from localStorage
