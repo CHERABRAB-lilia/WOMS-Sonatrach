@@ -13,6 +13,7 @@ export default function Pop_Up_1_Projet({ onClose }) {
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [fileName, setFileName] = useState("");
   const fileInputRef = useRef(null); // Référence pour l'input file
+  const currentUserId = localStorage.getItem("userId");
 
   const [ingenieurs, setIngenieurs] = useState([]);
   const [selectedIngenieur, setSelectedIngenieur] = useState("");
@@ -28,7 +29,8 @@ export default function Pop_Up_1_Projet({ onClose }) {
     formData.append("nom_projet", nomProjet);
     formData.append("nom_puit", nomPuit);
     formData.append("lieu", lieu);
-    formData.append("ingenieur_id", selectedIngenieur);
+    formData.append("ingenieur_id", currentUserId);
+    formData.append("affected_user", selectedIngenieur);
     formData.append("date_projet", startDate.toISOString().split("T")[0]); // format YYYY-MM-DD
 
     axios

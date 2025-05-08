@@ -133,7 +133,18 @@ def login_user(request):
 
     return JsonResponse({"error": "Invalid request method"}, status=405)
 
+
+@csrf_exempt
+def user_logout(request):
+    logout(request)  # This clears the session and logs out the user
+    return redirect('/')  # Redirect to login page
+
+
+
+
+
 '''
+
 @csrf_exempt
 def import_excel(request):
     if request.method != 'POST':
@@ -331,9 +342,7 @@ def import_excel(request):
             "message": f"Erreur: {str(e)}"
         }, status=500)
 '''
-def user_logout(request):
-    logout(request)  # This clears the session and logs out the user
-    return redirect('/')  # Redirect to login page
+
 
 @csrf_exempt
 def import_excel(request):
@@ -525,38 +534,28 @@ def import_excel(request):
         )
         rapport.save()
         
-        # ========== NOUVEAU CODE ==========
-        # Récupération du projet et de sa prévision
+         # Récupération du projet et de la prévision
         projet = projet_id
-        print("ID du projet depuis le rapport :", projet)
         prevision = Prevision.objects.get(projet__id=projet)
-        print("Prévision trouvée :", prevision)
-        
-        # Recherche de l'opération correspondante
+
         try:
             operation = Operation.objects.get(
                 prevision=prevision,
                 nom_operation=rapport.operation
             )
-            
-            # Mise à jour de la phase du rapport
+
             rapport.phase = operation.phase
             rapport.save()
-            
-            # Calcul de la différence de jours
+
             operation.temps_operation_actual += 1
-            
-            # Mise à jour de l'opération avec les valeurs actuelles
             operation.cout_operation_actual += rapport.cout
             operation.save()
-            
+
         except Operation.DoesNotExist:
-            # Si l'opération n'est pas trouvée, on laisse les valeurs par défaut
-            pass
-        # ========== FIN NOUVEAU CODE ==========
-        
+            rapport.save()  # Sauvegarder même si l'opération n'existe pas
+
         return JsonResponse({
-            "status": "success", 
+            "status": "success",
             "rapport_id": rapport.id,
             "data": {
                 "operation": rapport.operation,
@@ -567,18 +566,8 @@ def import_excel(request):
                 "date_creation": rapport.date_creation.strftime("%Y-%m-%d")
             }
         })
-    
+
     except Exception as e:
-        # Journalisation détaillée de l'erreur
-        import traceback
-        print(f"Erreur dans import_excel1: {str(e)}")
-        print(traceback.format_exc())
-        
-        # Debug des valeurs trouvées
-        print("Valeurs trouvées dans le fichier Excel:")
-        for field, data in target_fields.items():
-            print(f"  {field}: {data['found']} -> '{data['value']}'")
-        
         return JsonResponse({
             "status": "error",
             "message": f"Erreur: {str(e)}"
@@ -587,12 +576,13 @@ def import_excel(request):
 
 
 
-@csrf_exempt
+
 
 
 
 # creer le rapport dans la base de données
 # @csrf_exempt
+'''
 def creer_rapport(request):
     if request.method != 'POST':
         return JsonResponse({"error": "Method not allowed"}, status=405)
@@ -716,6 +706,9 @@ def creer_rapport(request):
             "status": "error",
             "error": str(e)
         }, status=500)    
+    
+
+'''
 
 # recuperer la liste des inginieures
 @csrf_exempt  
@@ -739,7 +732,8 @@ def creer_projet_avec_prevision(request):
                 'lieu': request.POST.get('lieu'),
                 'nom_puit': request.POST.get('nom_puit'),
                 'ingenieur_id': request.POST.get('ingenieur_id'),
-                'date_projet': request.POST.get('date_projet')
+                'date_projet': request.POST.get('date_projet'),
+                'affected_user': request.POST.get('affected_user'),
             }
             
             for field, value in required_fields.items():
@@ -758,7 +752,8 @@ def creer_projet_avec_prevision(request):
                 lieu=required_fields['lieu'],
                 nom_puit=required_fields['nom_puit'],
                 created_by_id=required_fields['ingenieur_id'],
-                date_projet=required_fields['date_projet']
+                date_projet=required_fields['date_projet'],
+                affected_user_id=request.POST.get('affected_user'),
             )
             print(f"Projet créé - ID: {projet.id}")
             # 3. Lecture du fichier Excel et stockage en binaire
@@ -850,26 +845,7 @@ def creer_projet_avec_prevision(request):
                 'error': str(e),
                 'details': 'Voir les logs serveur pour plus de détails'
             }, status=400)
-        
-# recuperer la liste des projets
-@csrf_exempt
-def liste_projets(request):
-    if request.method == 'GET':
-        projets = ProjetForage.objects.all().select_related('prevision')
-        data = []
-        
-        for projet in projets:
-            data.append({
-                'id': projet.id,
-                'nom': projet.nom_projet,
-                'lieu': projet.lieu,
-                'puit': projet.nom_puit,
-                'dateDebut': projet.date_projet.strftime('%Y-%m-%d'),
-                'status': projet.status,
-                'created_by': f"{projet.created_by.nom} {projet.created_by.prenom}"
-            })
-        
-        return JsonResponse(data, safe=False)
+            
 
 
 @csrf_exempt 
@@ -954,22 +930,73 @@ def get_prevision_by_projet(request, projet_id):
         from django.http import JsonResponse
         return JsonResponse({'error': 'Méthode non autorisée.'}, status=405)
 
+        
+
+
+
+@csrf_exempt
+def liste_projets(request):
+    if request.method == 'GET':
+        current_user_id = request.GET.get('current_user_id')
+
+        if not current_user_id:
+            return JsonResponse({'error': 'current_user_id is required'}, status=400)
+
+        try:
+            current_user = Utilisateur.objects.get(id=current_user_id)
+        except Utilisateur.DoesNotExist:
+            return JsonResponse({'error': 'Utilisateur non trouvé'}, status=404)
+
+        if current_user.role == 'ingenieur':
+            projets = ProjetForage.objects.filter(affected_user_id=current_user.id)
+        elif current_user.role == 'chef':
+            projets = ProjetForage.objects.filter(created_by_id=current_user.id)
+        elif current_user.role == 'top_manager':
+            projets = ProjetForage.objects.all()
+        else:
+            projets = ProjetForage.objects.none()
+
+        projets = projets.select_related('prevision', 'created_by')  # Optimisation des requêtes
+
+        data = []
+        for projet in projets:
+            data.append({
+                'id': projet.id,
+                'nom': projet.nom_projet,
+                'lieu': projet.lieu,
+                'puit': projet.nom_puit,
+                'dateDebut': projet.date_projet.strftime('%Y-%m-%d'),
+                'status': projet.status,
+                'created_by': f"{projet.created_by.nom} {projet.created_by.prenom}"
+            })
+
+        return JsonResponse(data, safe=False)
+
+
+# recuperer la liste des utilisateurs
 @csrf_exempt
 def liste_utilisateurs(request):
     if request.method == 'GET':
-        users = Utilisateur.objects.all()
-        data = []
-        
-        for user in users:
-            data.append({
+        current_user_id = request.GET.get('current_user_id')
+
+        if current_user_id is not None:
+            users = Utilisateur.objects.exclude(id=current_user_id)
+        else:
+            users = Utilisateur.objects.all()
+
+        data = [
+            {
                 'id': user.id,
                 'nom': user.nom,
                 'prenom': user.prenom,
                 'email': user.email,
                 'role': user.role,
-            })
-        
+            }
+            for user in users
+        ]
+
         return JsonResponse(data, safe=False)
+        
 
 @csrf_exempt
 @api_view(['PUT'])
@@ -1078,3 +1105,4 @@ def telecharger_rapport_excel(request, rapport_id):
             {'error': str(e)}, 
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
+           
