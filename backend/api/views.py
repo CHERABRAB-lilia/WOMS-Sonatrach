@@ -996,7 +996,6 @@ def liste_utilisateurs(request):
         ]
 
         return JsonResponse(data, safe=False)
-        
 
 @csrf_exempt
 @api_view(['PUT'])

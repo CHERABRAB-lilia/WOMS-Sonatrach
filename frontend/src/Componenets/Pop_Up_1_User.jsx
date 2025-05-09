@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import annulerIcon from "../Images/Annuler.svg";
 import axios from "axios";
-import Pop_Up_2_Rapport from "./Pop_Up_2_Rapport";
+import Pop_Up_2_User from "./Pop_Up_2_User";
 
 export default function Pop_Up_1_User({ onClose, onUserAdded }) {
   const [formData, setFormData] = useState({
@@ -120,7 +120,7 @@ export default function Pop_Up_1_User({ onClose, onUserAdded }) {
       </div>
 
       {showSuccessPopup && (
-        <Pop_Up_2_Rapport onClose={handleCloseSuccessPopup} />
+        <Pop_Up_2_User onClose={handleCloseSuccessPopup} />
       )}
     </>
   );
