@@ -252,45 +252,64 @@ const DashboardDetails = () => {
         </div>
       </div>
 
-      {/* Graphique évolution annuelle */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-100 p-6 mb-8">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center">
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-orange-500" viewBox="0 0 20 20" fill="currentColor">
-            <path fillRule="evenodd" d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3zm11.707 4.707a1 1 0 00-1.414-1.414L10 9.586 8.707 8.293a1 1 0 00-1.414 0l-2 2a1 1 0 101.414 1.414L8 10.414l1.293 1.293a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-          </svg>
-          Évolution annuelle des coûts
-        </h3>
-        <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={project.costHistory}>
-              <defs>
-                <linearGradient id="yearGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#EC8C34" stopOpacity={0.8} />
-                  <stop offset="95%" stopColor="#EC8C34" stopOpacity={0.1} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#EEE" />
-              <XAxis dataKey="month" stroke="#9CA3AF" />
-              <YAxis stroke="#9CA3AF" />
-              <Tooltip 
-                formatter={(value) => [`${value.toLocaleString()} DA`, 'Montant']}
-                contentStyle={{ borderRadius: '8px', border: '1px solid #EEEEEE', boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)' }}
-                labelStyle={{ fontWeight: 'bold', marginBottom: '4px' }}
-              />
-              <Line
-                type="monotone"
-                dataKey="cost"
-                stroke="#EC8C34"
-                strokeWidth={3}
-                fillOpacity={1}
-                fill="url(#yearGradient)"
-                activeDot={{ r: 8, stroke: '#EC8C34', strokeWidth: 2, fill: '#FFF' }}
-                dot={{ r: 4, strokeWidth: 2, fill: '#FFF', stroke: '#EC8C34' }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+    {/* Graphique évolution quotidienne */}
+        <div className="bg-white rounded-xl shadow-md border border-gray-100 p-6 hover:shadow-lg transition-shadow duration-300">
+          <div className="flex justify-between items-center mb-6">
+            <h3 className="text-lg font-semibold text-gray-800 flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-orange-500" viewBox="0 0 20 20" fill="currentColor">
+                <path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zM8 7a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zM14 4a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z" />
+              </svg>
+              Évolution quotidienne des coûts
+            </h3>
+            <select
+              className="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+            >
+              {project.costHistory.map((item) => (
+                <option key={item.month} value={item.month}>{item.month}</option>
+              ))}
+            </select>
+          </div>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={dailyData}>
+                <defs>
+                  <linearGradient id="orangeGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#EC8C34" stopOpacity={0.8} />
+                    <stop offset="95%" stopColor="#EC8C34" stopOpacity={0.1} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#EEE" />
+                <XAxis dataKey="day" tick={{ fontSize: 10 }} stroke="#9CA3AF" />
+                <YAxis tick={{ fontSize: 10 }} stroke="#9CA3AF" />
+                <Tooltip 
+                  formatter={(value) => [`${value.toLocaleString()} DA`, 'Montant']}
+                  contentStyle={{ borderRadius: '8px', border: '1px solid #EEEEEE', boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)' }}
+                  labelStyle={{ fontWeight: 'bold', marginBottom: '4px' }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="cost"
+                  stroke="#EC8C34"
+                  strokeWidth={3}
+                  fillOpacity={1}
+                  fill="url(#orangeGradient)"
+                  activeDot={{ r: 8, stroke: '#EC8C34', strokeWidth: 2, fill: '#FFF' }}
+                  dot={{ r: 2, strokeWidth: 2, fill: '#FFF', stroke: '#EC8C34' }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="mt-4 text-center">
+            <p className="text-sm text-gray-600">
+              Coût total en {selectedMonth}: <span className="font-bold text-orange-500">
+                {project.costHistory.find(item => item.month === selectedMonth)?.cost.toLocaleString()} DA
+              </span>
+            </p>
+          </div>
         </div>
-      </div>
+    
     </div>
   );
 };
