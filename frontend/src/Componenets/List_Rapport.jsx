@@ -4,9 +4,11 @@ import excelIcon from "../Images/Excel.svg";
 import plusIcon from "../Images/Plus.svg";
 import searchIcon from "../Images/Search.svg";
 import Pop_Up_1_Rapport from "./Pop_Up_1_Rapport";
+import RapportPreviewModal from "./RapportPreviewModal";
 import axios from "axios";
 import { useParams } from "react-router-dom"; // Assurez-vous d'avoir react-router-dom installé
 import { useLocation } from 'react-router-dom';
+import { FaEye } from "react-icons/fa";
 
 const Rapports = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -18,6 +20,7 @@ const Rapports = () => {
   const [error, setError] = useState(null);
   const location = useLocation();
   const projectId = location.state?.projectId;
+  const [selectedRapport, setSelectedRapport] = useState(null);
 
   // Récupérer l'ID du projet depuis l'URL si vous utilisez react-router
   // Si vous ne l'avez pas dans l'URL, ajustez selon votre besoin
@@ -72,6 +75,16 @@ const Rapports = () => {
 
     fetchRapports();
   }, [projectId]);
+
+const handlePreview = async (rapportId) => {
+  try {
+    const response = await axios.get(`http://127.0.0.1:8000/api/rapports/${rapportId}/apercu/`);
+    setSelectedRapport(response.data);
+  } catch (error) {
+    console.error("Erreur lors de l'aperçu :", error);
+    alert("Impossible de charger l'aperçu.");
+  }
+};
 
   const handleDownload = (rapportId) => {
     // Redirection vers l'API de téléchargement
@@ -142,7 +155,7 @@ const Rapports = () => {
                   key={rapport.id || index}
                   className="grid grid-cols-4 bg-white py-3 shadow-sm border-b border-gray-100"
                 >
-                  <div className="px-8">{rapport.id || "Sans titre"}</div>
+                  <div className="px-8">{index + 1 || "Sans titre"}</div>
                   <div className="px-8">{rapport.operation || "Sans titre"}</div>
                   <div className="px-8">{rapport.date || "Date non disponible"}</div>
                   <div className="px-8">
@@ -153,6 +166,11 @@ const Rapports = () => {
                       onClick={() => handleDownload(rapport.id)}
                       title="Télécharger le fichier Excel"
                     />
+                     <FaEye
+                              className="w-5 h-5 text-gray-700 cursor-pointer hover:text-orange-500"
+                              onClick={() => handlePreview(rapport.id)}
+                              title="Aperçu du rapport"
+                        />
                   </div>
                 </div>
               ))
@@ -179,6 +197,14 @@ const Rapports = () => {
           }}
         />
       )}
+       {/* Popup Aperçu */}
+      {selectedRapport && (
+        <RapportPreviewModal
+          data={selectedRapport}
+          onClose={() => setSelectedRapport(null)}
+        />
+      )}
+      
     </div>
   );
 };

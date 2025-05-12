@@ -1105,3 +1105,32 @@ def telecharger_rapport_excel(request, rapport_id):
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
            
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+from rest_framework import status
+from .models import Rapport
+
+@api_view(['GET'])
+def apercu_rapport(request, rapport_id):
+    try:
+        rapport = Rapport.objects.get(pk=rapport_id)
+
+        # Construction manuelle des données à retourner
+        data = {
+            "id": rapport.id,
+            "phase": rapport.phase,
+            "operation": rapport.operation,
+            "profondeur": rapport.profondeur,
+            "cout": float(rapport.cout),
+            "jour_actuel": rapport.jour_actuel,
+            "jour_planifie": rapport.jour_planifie,
+            "probleme": rapport.probleme,
+            "solution": rapport.solution,
+            "date_creation": rapport.date_creation.strftime("%Y-%m-%d"),
+            "utilisateur": rapport.utilisateur.email,  # ajuster selon ton modèle
+        }
+
+        return Response(data)
+
+    except Rapport.DoesNotExist:
+        return Response({"error": "Rapport non trouvé"}, status=status.HTTP_404_NOT_FOUND)
