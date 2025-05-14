@@ -1,30 +1,43 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-
+import axios from "axios";
 const Dashboard = () => {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const navigate = useNavigate();
-
+ 
   // Fetch projects data
-  useEffect(() => {
-    const fetchProjects = async () => {
-      try {
-        setLoading(true);
-        // Remplacez l'URL par votre endpoint API réel
-        const response = await fetch("http://localhost:8000/api/projects/");
-        
-        if (!response.ok) {
-          throw new Error(`Erreur HTTP: ${response.status}`);
-        }
-        
-        const data = await response.json();
-        setProjects(data);
-        setLoading(false);
-      } catch (err) {
-        setError(err.message);
-        setLoading(false);
+ useEffect(() => {
+  const fetchProjects = async () => {
+    try {
+      setLoading(true);
+      const userId = localStorage.getItem("userId");
+      if (!userId) throw new Error("User ID not found in localStorage");
+
+      const response = await axios.get("http://127.0.0.1:8000/api/projets/", {
+        params: { current_user_id: userId }
+      });
+
+      const projets  = response.data;
+      
+      // Pour chaque projet, récupérer la progression
+      const projetsAvecProgression = await Promise.all(
+        projets.map(async (projet) => {
+          try {
+            const progressRes = await axios.get(`http://127.0.0.1:8000/api/progression/${projet.id}/`);
+            return { ...projet, progress: progressRes.data.progression_totale };
+          } catch (err) {
+            console.error(`Erreur progression pour projet ${projet.id}`, err);
+            return { ...projet, progress: 0 };
+          }
+        })
+      );
+
+      setProjects(projetsAvecProgression);
+    } catch (err) {
+      console.error("Erreur de chargement :", err.message);
+      setError(err.message);
         
         // Données de test en cas d'erreur de chargement
         setProjects([
@@ -105,7 +118,7 @@ const Dashboard = () => {
         return "bg-blue-100 text-blue-800";
       case "Planifié":
         return "bg-purple-100 text-purple-800";
-      case "Terminé":
+      case "Termine":
         return "bg-green-100 text-green-800";
       case "En attente":
         return "bg-yellow-100 text-yellow-800";
@@ -138,14 +151,14 @@ const Dashboard = () => {
           >
             <div className="p-5">
               <div className="flex justify-between items-start mb-4">
-                <h2 className="text-xl font-semibold text-gray-800">{project.title}</h2>
+                <h2 className="text-xl font-semibold text-gray-800">{project.nom}</h2>
                 <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusStyle(project.status)}`}>
                   {project.status}
                 </span>
               </div>
               
               <p className="text-gray-600 mb-4 h-12 overflow-hidden">
-                {project.description}
+                {project.puit}
               </p>
               
               <div className="mb-4">
@@ -164,11 +177,11 @@ const Dashboard = () => {
               <div className="flex justify-between mb-4 text-sm">
                 <div>
                   <span className="text-gray-600 block">Chef de projet</span>
-                  <span className="font-medium">{project.manager}</span>
+                  <span className="font-medium">{project.created_by}</span>
                 </div>
                 <div className="text-right">
-                  <span className="text-gray-600 block">Échéance</span>
-                  <span className="font-medium">{formatDate(project.deadline)}</span>
+                  <span className="text-gray-600 block">Date de début </span>
+                  <span className="font-medium">{formatDate(project.dateDebut)}</span>
                 </div>
               </div>
               

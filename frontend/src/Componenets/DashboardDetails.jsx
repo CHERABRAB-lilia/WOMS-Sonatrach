@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+
 import {
   PieChart,
   Pie,
@@ -15,14 +17,29 @@ import {
 
 const DashboardDetails = () => {
   // Simulation des hooks de react-router-dom
-  const id = "123";
+  const { id } = useParams();  // Assurez-vous que le nom correspond à votre Route (:id)
+
   const navigate = (path) => console.log(`Navigation to: ${path}`);
   
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState("Jan");
+useEffect(() => {
+  console.log(id)
+  fetch(`http://localhost:8000/api/projets/${id}/details/`)
+    .then((res) => res.json())
+    .then((data) => {
+      setProject(data);
+      console.log("Données du projet :", data);
+      setLoading(false);
+    })
+    .catch((error) => {
+      console.error("Erreur lors de la récupération du projet :", error);
+      setLoading(false);
+    });
+}, [id]);
 
-  useEffect(() => {
+ /* useEffect(() => {
     // Simulation de l'appel API
     setTimeout(() => {
       setProject({
@@ -53,7 +70,7 @@ const DashboardDetails = () => {
       });
       setLoading(false);
     }, 1000);
-  }, [id]);
+  }, [id]);*/
 
   const orangePalette = ["#EC8C34", "#FFA94D", "#FFD6A5", "#FFE5B4"];
   const getPhaseColor = (number) => orangePalette[(number - 1) % orangePalette.length];
@@ -76,7 +93,8 @@ const DashboardDetails = () => {
 
   const dailyData = project ? simulateDailyData(selectedMonth) : [];
 
-  if (loading) return (
+  if (loading || !project) {
+  return (
     <div className="flex items-center justify-center min-h-screen bg-gray-50">
       <div className="text-center">
         <div className="w-16 h-16 border-4 border-t-orange-500 border-gray-200 rounded-full animate-spin mx-auto mb-4"></div>
@@ -84,6 +102,8 @@ const DashboardDetails = () => {
       </div>
     </div>
   );
+}
+
 
   const getStatusBadge = (status) => {
     const statusClasses = {

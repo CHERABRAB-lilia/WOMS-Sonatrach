@@ -31,6 +31,10 @@ from django.http import HttpResponse
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import status
+from collections import defaultdict
+from datetime import date
+from .models import ProjetForage, Operation, Rapport
+
 
 # Ajoutez cet encodeur JSON personnalisé au début de votre fichier views.py
 class CustomJSONEncoder(json.JSONEncoder):
@@ -1134,3 +1138,224 @@ def apercu_rapport(request, rapport_id):
 
     except Rapport.DoesNotExist:
         return Response({"error": "Rapport non trouvé"}, status=status.HTTP_404_NOT_FOUND)
+
+
+
+
+@csrf_exempt
+def calculer_progression_projet(projet_id):
+    projet = ProjetForage.objects.get(id=projet_id)
+    prevision = projet.prevision
+    operations = list(Operation.objects.filter(prevision=prevision).order_by('id'))
+    rapports = Rapport.objects.filter(forage_projet=projet).order_by('date_creation', 'jour_actuel')
+
+    def normaliser_phase(phase):
+        phase = phase.strip()
+        if phase.endswith("''"):
+            phase = phase.replace("''", '"')
+        if "1/4" in phase:
+            phase = phase.replace(" 1/4", ".25\"")
+        if "1/2" in phase:
+            phase = phase.replace(" 1/2", ".5\"")
+        if not phase.endswith('"') and not phase.endswith("'"):
+            phase += '"'
+        return phase
+
+    operations_rapportees = list(dict.fromkeys(r.operation for r in rapports if r.operation))
+    print(f"Opérations rapportées: {operations_rapportees}")
+    dernier_operation = operations_rapportees[-1] if operations_rapportees else None
+    print(f"Dernière opération: {dernier_operation}")
+
+    rapports_par_operation = {}
+    for op_name in operations_rapportees:
+        rapports_par_operation[op_name] = len([r for r in rapports if r.operation == op_name])
+    print(f"Rapports par opération: {rapports_par_operation}")
+
+    operations_par_nom = {op.nom_operation: op for op in operations}
+    ordre_operations = [op.nom_operation for op in operations]
+
+    operations_par_phase = defaultdict(list)
+    for op in operations:
+        phase_originale = op.phase
+        phase_normalisee = normaliser_phase(op.phase)
+        print(f"Normalisation de phase: '{phase_originale}' -> '{phase_normalisee}'")
+        operations_par_phase[phase_normalisee].append(op)
+
+    phases_fixes = ['26"', '16"', '12.25"', '8.5"']
+    progression_par_phase = {phase: 0.0 for phase in phases_fixes}
+    progression_totale = 0.0
+
+    for phase in phases_fixes:
+        ops = operations_par_phase.get(phase, [])
+        if not ops:
+            print(f"Phase {phase}: Aucune opération configurée")
+            continue
+
+        total_temps = sum(op.temps_operation_prev for op in ops)
+        if total_temps == 0:
+            print(f"Phase {phase}: Temps total des opérations est zéro")
+            continue
+
+        progression_phase = 0.0
+        print(f"Calcul pour phase {phase} avec {len(ops)} opérations")
+
+        ops_sorted = sorted(ops, key=lambda op: ordre_operations.index(op.nom_operation) if op.nom_operation in ordre_operations else float('inf'))
+
+        for op in ops_sorted:
+            poids = op.temps_operation_prev / total_temps
+            print(f"  - Opération {op.nom_operation}: poids = {poids}")
+
+            if op.nom_operation in operations_rapportees:
+                nb_rapports = rapports_par_operation.get(op.nom_operation, 0)
+
+                # Vérifier si une opération suivante a commencé
+                operation_suivante_commencee = False
+                try:
+                    index_op_globale = ordre_operations.index(op.nom_operation)
+                    for suivante in operations_rapportees:
+                        if suivante in ordre_operations and ordre_operations.index(suivante) > index_op_globale:
+                            operation_suivante_commencee = True
+                            break
+                except ValueError:
+                    pass
+
+                # Calcul initial de l’avancement basé sur les rapports
+                avancement_brut = min(nb_rapports / max(op.temps_operation_prev, 1), 1.0)
+                
+                # Si dépassement de délais : retirer 1 contribution
+                if nb_rapports > op.temps_operation_prev:
+                    reduction = 1 / max(op.temps_operation_prev, 1)
+                    avancement_brut = max(avancement_brut - reduction, 0.0)
+                    print(f"    - Dépassement : retrait d’un rapport => avancement ajusté = {avancement_brut}")
+
+                # Appliquer la règle : terminé uniquement si opération suivante a commencé
+                if operation_suivante_commencee:
+                    avancement = 1.0
+                    print(f"    - Op. suivante commencée → marquée terminée: avancement = 1.0")
+                else:
+                    avancement = avancement_brut
+                    print(f"    - Op. en cours: avancement = {avancement}")
+            else:
+                avancement = 0.0
+                print(f"    - Non commencée: avancement = 0.0")
+
+            progression_phase += poids * avancement
+            print(f"    - Contribution à la phase: {poids * avancement}")
+
+        phase_progress = round(min(progression_phase, 1.0) * 25, 2)
+        progression_par_phase[phase] = phase_progress
+        progression_totale += phase_progress
+        print(f"  Progression pour phase {phase}: {phase_progress}%")
+
+    print("===== Résultat de la progression du projet =====")
+    print("Projet ID :", projet_id)
+    print("Progression totale :", round(progression_totale, 2), "%")
+    print("Progression par phase :", progression_par_phase)
+    print("===============================================")
+
+    return round(progression_totale, 2), progression_par_phase
+
+
+
+
+@api_view(['GET'])
+def get_progression_totale(request, projet_id):
+    try:
+        progression_totale, _ = calculer_progression_projet(projet_id)
+        return Response({"projet_id": projet_id, "progression_totale": progression_totale})
+    except ProjetForage.DoesNotExist:
+        return Response({"error": "Projet non trouvé"}, status=404)
+@api_view(['GET'])
+def get_project_details(request, projet_id):
+    try:
+        projet = ProjetForage.objects.get(id=projet_id)
+        prevision = projet.prevision
+        operations = Operation.objects.filter(prevision=prevision)
+
+        progression_totale, progression_par_phase = calculer_progression_projet(projet_id)
+
+        # Fonction de normalisation des phases (exactement la même que dans calculer_progression_projet)
+        def normaliser_phase(phase):
+            phase = phase.strip()
+            if phase.endswith("''"):
+                phase = phase.replace("''", '"')
+            if "1/4" in phase:
+                phase = phase.replace(" 1/4", ".25\"")
+            if "1/2" in phase:
+                phase = phase.replace(" 1/2", ".5\"")
+            if not phase.endswith('"') and not phase.endswith("'"):
+                phase = phase + '"'
+            return phase
+
+        # Créer un dictionnaire pour normaliser les phases dans les opérations
+        operations_par_phase = defaultdict(list)
+        for op in operations:
+            phase_normalisee = normaliser_phase(op.phase)  # Normalise la phase de l'opération
+            operations_par_phase[phase_normalisee].append(op)
+
+        # Phases en format BDD et leurs équivalents normalisés
+        phases_fixes_bdd = ['26\'\'', '16\'\'', '12.25', '8.5']
+        phases_normalisees = [normaliser_phase(phase) for phase in phases_fixes_bdd]
+        
+        # Conversion des noms de phases pour l'affichage frontend
+        phase_display_names = {
+            '26"': 'Phase 26"', 
+            '16"': 'Phase 16"', 
+            '12.25"': 'Phase 12" 1/4', 
+            '8.5"': 'Phase 8" 1/2'
+        }
+
+        phases_data = []
+        for idx, (phase_bdd, phase_normalisee) in enumerate(zip(phases_fixes_bdd, phases_normalisees)):
+            # Utiliser la phase normalisée pour accéder aux opérations
+            ops = operations_par_phase.get(phase_normalisee, [])
+            
+            # Vérifier les attributs disponibles pour le modèle Operation
+            # Selon l'erreur, COUT_OPERATION_ACTUAL n'existe pas. Utiliser cout_operation si disponible
+            try:
+                montant_actual = sum(op.cout_operation_actual for op in ops if hasattr(op, 'cout_operation_actual') and op.cout_operation_actual is not None)
+            except AttributeError:
+                # Si cout_operation n'existe pas non plus, utiliser un attribut de coût alternatif ou définir à 0
+                montant_actual = 0
+
+            # Obtenir la progression à partir de la phase normalisée et la convertir pour qu'elle soit sur 100%
+            # Puisque vous avez 4 phases, chacune représentant 25% du total, nous multiplions par 4 pour avoir chaque phase sur 100%
+            progress_raw = progression_par_phase.get(phase_normalisee, 0.0)
+            # Convertir la progression pour qu'elle soit sur 100% au lieu de 25%
+            progress_on_100 = progress_raw * 4 if progress_raw > 0 else 0.0
+            
+            # Limiter à 100% maximum
+            progress_on_100 = min(progress_on_100, 100.0)
+            
+            phases_data.append({
+                "name": phase_display_names.get(phase_normalisee, f"Phase {phase_normalisee}"),
+                "number": idx + 1,
+                "montant": f"{montant_actual} DA",
+                "progress": progress_on_100,  # Progression sur 100% pour chaque phase
+                "cost": float(montant_actual)
+            })
+
+        # Données historiques des coûts (simulation)
+        cost_history = [
+            {"month": m, "cost": float(i * 5000)} for i, m in enumerate([
+                "Jan", "Fév", "Mar", "Avr", "Mai", "Juin",
+                "Juil", "Août", "Sep", "Oct", "Nov", "Déc"
+            ])
+        ]
+
+        return Response({
+            "id": projet.id,
+            "title": projet.nom_projet,
+            "description": f"Puit : {projet.nom_puit}, Lieu : {projet.lieu}",
+            "status": projet.status,
+            "progression_totale": progression_totale,
+            "phases": phases_data,
+            "costHistory": cost_history
+        })
+
+    except ProjetForage.DoesNotExist:
+        return Response({"error": "Projet non trouvé"}, status=404)
+    except Exception as e:
+        # Ajouter une gestion d'erreur générique pour éviter les erreurs 500
+        print(f"Erreur dans get_project_details: {str(e)}")
+        return Response({"error": f"Une erreur est survenue: {str(e)}"}, status=500)

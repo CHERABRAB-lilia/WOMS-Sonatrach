@@ -21,5 +21,10 @@ urlpatterns = [
     path('api/projets/<int:projet_id>/rapports/', views.get_rapports_projet, name='api_rapports_projet'),
     path('api/rapports/<int:rapport_id>/telecharger/', views.telecharger_rapport_excel, name='api_telecharger_rapport'),
     path('api/rapports/<int:rapport_id>/apercu/', views.apercu_rapport),
+    path('api/projet/<int:projet_id>/prog/', views.calculer_progression_projet),
+    path('api/projet/<int:projet_id>/prog/', views.calculer_progression_projet),
+    path("api/progression/<int:projet_id>/", views.get_progression_totale),
+    path('api/projets/<int:projet_id>/details/', views.get_project_details, name='projet-details'),
+
 
 ]
