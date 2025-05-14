@@ -89,8 +89,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.oracle',
         'NAME': 'localhost:1521/XEPDB1',
-        'USER' :'admin',
-        'PASSWORD' : 'admin123',
+        'USER' :'hidayat',
+        'PASSWORD' : 'hidayat123',
     }
 }
 
