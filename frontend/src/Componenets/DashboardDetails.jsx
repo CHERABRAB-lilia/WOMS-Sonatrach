@@ -20,6 +20,9 @@ const DashboardDetails = () => {
   const id = "123";
   const navigate = (path) => console.log(`Navigation to: ${path}`);
 
+  const [phaseData, setPhaseData] = useState([]);
+  const [totalCost, setTotalCost] = useState(0);
+
   const { id: projetId } = useParams();
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -89,6 +92,17 @@ const DashboardDetails = () => {
     }
   };
 
+  const formatDiameter = (value) => {
+    const integerPart = Math.floor(value);
+    const decimalPart = value - integerPart;
+
+    if (decimalPart === 0.25) return `${integerPart} 1/4`;
+    if (decimalPart === 0.5) return `${integerPart} 1/2`;
+    if (decimalPart === 0.75) return `${integerPart} 3/4`;
+
+    return value.toString(); // Retourne la valeur originale si non reconnue
+  };
+
   // Effet pour charger les données initiales
   useEffect(() => {
     fetchData();
@@ -100,6 +114,37 @@ const DashboardDetails = () => {
       fetchData(selectedPeriod);
     }
   }, [selectedPeriod]);
+
+  // Fonction pour récupérer les données des phases
+  const fetchPhaseData = async () => {
+    try {
+      const response = await axios.get(
+        `http://localhost:8000/api/projet/${projetId}/phase-costs/`
+      );
+
+      if (response.data.success) {
+        const data = response.data.data.map((phase, index) => ({
+          name: phase.phase,
+          value: phase.actual_cost,
+          prevValue: phase.prev_cost,
+          percentage: phase.percentage,
+          color: getPhaseColor(index + 1), // Utilisez votre fonction existante
+        }));
+
+        setPhaseData(data);
+        setTotalCost(response.data.total_actual);
+      }
+    } catch (error) {
+      console.error(
+        "Erreur lors de la récupération des données des phases:",
+        error
+      );
+    }
+  };
+
+  useEffect(() => {
+    fetchPhaseData();
+  }, [projetId]);
 
   // Effet pour formater les données pour le graphique
   useEffect(() => {
@@ -176,7 +221,7 @@ const DashboardDetails = () => {
     color: getPhaseColor(phase.number),
   }));
 
-  const totalCost = pieData?.reduce((acc, curr) => acc + curr.value, 0) ?? 0;
+  // const totalCost = pieData?.reduce((acc, curr) => acc + curr.value, 0) ?? 0;
 
   const simulateDailyData = (month) => {
     const monthData = project?.costHistory?.find(
@@ -293,53 +338,119 @@ const DashboardDetails = () => {
             </svg>
             Répartition des coûts
           </h3>
-          <div className="relative h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={pieData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={70}
-                  outerRadius={90}
-                  dataKey="value"
-                  paddingAngle={2}
-                >
-                  {pieData.map((entry, index) => (
-                    <Cell
-                      key={`cell-${index}`}
-                      fill={entry.color}
-                      stroke="none"
+
+          {phaseData && phaseData.length > 0 ? (
+            <>
+              <div className="relative h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={phaseData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={70}
+                      outerRadius={90}
+                      dataKey="value"
+                      paddingAngle={2}
+                      label={({ name, percentage }) =>
+                        `${name}\n (${percentage?.toFixed(1)}%)`
+                      }
+                      labelLine={true}
+                      onMouseEnter={(data, index, e) => {
+                        e.currentTarget.closest(
+                          ".recharts-pie-sector"
+                        ).style.transform = "scale(1.02)";
+                        e.currentTarget.closest(
+                          ".recharts-pie-sector"
+                        ).style.transition = "transform 0.3s ease-out";
+                      }}
+                      onMouseLeave={(data, index, e) => {
+                        e.currentTarget.closest(
+                          ".recharts-pie-sector"
+                        ).style.transform = "scale(1)";
+                      }}
+                    >
+                      {phaseData.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={entry.color}
+                          stroke="none"
+                          style={{
+                            cursor: "pointer",
+                          }}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(value, name, props) => {
+                        const actualValue = value
+                          ? `${Number(value).toLocaleString()} DA`
+                          : "N/A";
+                        const percentage = props.payload?.percentage
+                          ? `${Number(props.payload.percentage).toFixed(1)}%`
+                          : "N/A";
+
+                        return [
+                          `Coût: ${actualValue}`,
+                          `Pourcentage: ${percentage}`,
+                        ];
+                      }}
+                      contentStyle={{
+                        background: "white",
+                        border: "1px solid #e5e7eb",
+                        borderRadius: "0.5rem",
+                        padding: "0.5rem",
+                      }}
                     />
-                  ))}
-                  <LabelList
-                    dataKey="name"
-                    position="outside"
-                    style={{ fill: "#4B5563", fontSize: 12, fontWeight: 500 }}
-                  />
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <p className="text-2xl font-bold text-gray-800">
-                {totalCost.toLocaleString()} DA
-              </p>
-              <p className="text-sm text-gray-500">Total Coûts</p>
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            {pieData.map((entry, index) => (
-              <div key={index} className="flex items-center">
-                <div
-                  className="w-3 h-3 rounded-full mr-2"
-                  style={{ backgroundColor: entry.color }}
-                ></div>
-                <span className="text-xs text-gray-600">
-                  {entry.name}: {entry.value.toLocaleString()} DA
-                </span>
+                  </PieChart>
+                </ResponsiveContainer>
+
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                  <p className="text-md font-bold text-gray-800">
+                    {totalCost?.toLocaleString()} DA
+                  </p>
+                  <p className="text-sm text-gray-500">Total</p>
+                </div>
               </div>
-            ))}
-          </div>
+
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {phaseData.map((entry, index) => {
+                  const formattedName = entry.name.replace(
+                    /\d+\.\d+/g,
+                    (match) => formatDiameter(parseFloat(match))
+                  );
+                  return (
+                    <div
+                      key={index}
+                      className="flex items-start p-2 rounded-lg hover:bg-gray-50"
+                    >
+                      <div
+                        className="w-3 h-3 rounded-full mt-1 mr-2 flex-shrink-0"
+                        style={{ backgroundColor: entry.color }}
+                      />
+                      <div>
+                        <p className="text-sm font-medium text-gray-800">
+                          {formattedName}
+                        </p>
+                        <p className="text-xs text-gray-600">
+                          {entry.value?.toLocaleString()} DA (
+                          {entry.percentage?.toFixed(1)}%)
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <div className="h-64 flex items-center justify-center text-gray-500">
+              {chartData.loading ? (
+                <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-orange-500" />
+              ) : (
+                "Aucune donnée disponible"
+              )}
+            </div>
+          )}
         </div>
 
         {/* Graphique évolution quotidienne */}

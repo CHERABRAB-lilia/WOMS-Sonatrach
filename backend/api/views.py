@@ -16,6 +16,8 @@ import json
 from .models import Rapport, Utilisateur
 import pandas as pd
 import openpyxl
+from decimal import Decimal
+
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.models import User
 import logging
@@ -1215,3 +1217,61 @@ def get_daily_costs(request):
             'success': False,
             'error': str(e)
         }, status=400)
+    
+
+
+def get_phase_costs(request, projet_id):
+    try:
+        # Récupérer la prévision du projet
+        prevision = Prevision.objects.get(projet_id=projet_id)
+        
+        # Agrégation des coûts par phase
+        operations = Operation.objects.filter(prevision=prevision)
+        
+        # Calcul des coûts réels par phase
+        phase_costs_actual = operations.values('phase').annotate(
+            total_actual=Sum('cout_operation_actual')
+        ).order_by('phase')
+        
+        # Calcul des coûts prévus par phase (optionnel)
+        phase_costs_prev = operations.values('phase').annotate(
+            total_prev=Sum('cout_operation_prev')
+        ).order_by('phase')
+        
+        # Calcul du coût total réel
+        total_actual = sum(item['total_actual'] for item in phase_costs_actual)
+        
+        # Préparation des données pour le frontend
+        data = []
+        for phase in phase_costs_actual:
+            phase_name = phase['phase']
+            actual_cost = phase['total_actual']
+            
+            # Trouver le coût prévu correspondant (optionnel)
+            prev_cost = next(
+                (item['total_prev'] for item in phase_costs_prev 
+                 if item['phase'] == phase_name), 
+                Decimal('0.00')
+            )
+            
+            data.append({
+                'phase': phase_name,
+                'actual_cost': float(actual_cost),
+                'prev_cost': float(prev_cost),
+                'percentage': float((actual_cost / total_actual) * 100) if total_actual > 0 else 0
+            })
+        
+        response_data = {
+            'success': True,
+            'data': data,
+            'total_actual': float(total_actual),
+            'total_prev': float(sum(item['total_prev'] for item in phase_costs_prev)),
+        }
+        
+        return JsonResponse(response_data)
+        
+    except Prevision.DoesNotExist:
+        return JsonResponse({
+            'success': False,
+            'error': 'Aucune prévision trouvée pour ce projet'
+        }, status=404)

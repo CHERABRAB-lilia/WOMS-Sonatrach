@@ -22,5 +22,6 @@ urlpatterns = [
     path('api/rapports/<int:rapport_id>/telecharger/', views.telecharger_rapport_excel, name='api_telecharger_rapport'),
     path('api/rapports/<int:rapport_id>/apercu/', views.apercu_rapport),
     path('api/daily-costs/', views.get_daily_costs, name='daily_costs'),
+    path('api/projet/<int:projet_id>/phase-costs/', views.get_phase_costs, name='phase_costs'),
 
 ]
