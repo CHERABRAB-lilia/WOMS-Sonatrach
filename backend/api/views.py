@@ -1,4 +1,5 @@
 import base64
+import datetime
 import io
 from django.utils import timezone 
 from decimal import Decimal, InvalidOperation
@@ -9,6 +10,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
 import logging
+from django.db.models import Sum
+from django.db.models.functions import TruncDay
 import json
 from .models import Rapport, Utilisateur
 import pandas as pd
@@ -1134,3 +1137,81 @@ def apercu_rapport(request, rapport_id):
 
     except Rapport.DoesNotExist:
         return Response({"error": "Rapport non trouvé"}, status=status.HTTP_404_NOT_FOUND)
+
+
+def get_daily_costs(request):
+    # Récupérer le paramètre de période (mois-année) depuis la requête
+    period = request.GET.get('period', None)
+    projet_id = request.GET.get('projet_id', None)
+    
+    try:
+        if period:
+            year, month = map(int, period.split('-'))
+            start_date = datetime.date(year, month, 1)
+            
+            # Déterminer le dernier jour du mois
+            if month == 12:
+                end_date = datetime.date(year + 1, 1, 1) - datetime.timedelta(days=1)
+            else:
+                end_date = datetime.date(year, month + 1, 1) - datetime.timedelta(days=1)
+        else:
+            # Par défaut, utiliser le mois courant
+            today = datetime.date.today()
+            
+            start_date = datetime.date(today.year, today.month, 1)
+            if today.month == 12:
+                end_date = datetime.date(today.year + 1, 1, 1) - datetime.timedelta(days=1)
+            else:
+                end_date = datetime.date(today.year, today.month + 1, 1) - datetime.timedelta(days=1)
+        
+        # Base query
+        query = Rapport.objects.filter(date_creation__gte=start_date, date_creation__lte=end_date)
+        
+        # Filtrer par projet si spécifié
+        if projet_id:
+            query = query.filter(forage_projet_id=projet_id)
+        
+        # Agréger les coûts par jour
+        daily_costs = query.annotate(
+            day=TruncDay('date_creation')
+        ).values('day').annotate(
+            total_cost=Sum('cout')
+        ).order_by('day')
+        
+        # Calculer le coût total du mois
+        total_month_cost = query.aggregate(Sum('cout'))['cout__sum'] or 0
+        
+        # Formater les données pour le frontend
+        formatted_data = []
+        for entry in daily_costs:
+            formatted_data.append({
+                'day': entry['day'].day,  # Jour du mois (nombre)
+                'date': entry['day'].strftime('%Y-%m-%d'),  # Date complète
+                'cost': float(entry['total_cost'])  # Conversion Decimal en float pour JSON
+            })
+        
+        # Obtenir la liste des périodes disponibles (mois avec des rapports)
+        available_periods = Rapport.objects.dates('date_creation', 'month', order='DESC')
+        periods_list = []
+        for date in available_periods:
+            period_value = f"{date.year}-{date.month}"
+            period_label = date.strftime('%B %Y')
+            periods_list.append({
+                'value': period_value,
+                'label': period_label
+            })
+
+            
+        
+        return JsonResponse({
+            'success': True,
+            'data': formatted_data,
+            'totalMonthCost': float(total_month_cost),
+            'availablePeriods': periods_list
+        })
+    
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'error': str(e)
+        }, status=400)
