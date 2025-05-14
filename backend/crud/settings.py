@@ -89,10 +89,11 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.oracle',
         'NAME': 'localhost:1521/xe',
-        'USER' :'C##lilia',
-        'PASSWORD' : 'lilia0611',
+        'USER' :'C##assoum',
+        'PASSWORD' : 'assouma1609',
     }
 }
+
 
 
 # Password validation

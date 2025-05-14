@@ -1134,3 +1134,120 @@ def apercu_rapport(request, rapport_id):
 
     except Rapport.DoesNotExist:
         return Response({"error": "Rapport non trouvé"}, status=status.HTTP_404_NOT_FOUND)
+
+
+@csrf_exempt
+def change_password(request):
+    if request.method != 'POST':
+        return JsonResponse({"status": "error", "message": "Méthode non autorisée"}, status=405)
+    
+    try:
+        data = json.loads(request.body)
+        user_id = data.get('user_id')
+        current_password = data.get('current_password')
+        new_password = data.get('new_password')
+        
+        # Vérifier que tous les champs requis sont présents
+        if not user_id or not current_password or not new_password:
+            return JsonResponse({
+                "status": "error", 
+                "message": "Tous les champs sont obligatoires"
+            }, status=400)
+        
+        # Récupérer l'utilisateur
+        try:
+            user = Utilisateur.objects.get(id=user_id)
+        except Utilisateur.DoesNotExist:
+            return JsonResponse({
+                "status": "error", 
+                "message": "Utilisateur non trouvé"
+            }, status=404)
+        
+        # Vérifier le mot de passe actuel
+        if not user.check_password(current_password):
+            return JsonResponse({
+                "status": "error", 
+                "message": "Mot de passe actuel incorrect"
+            }, status=400)
+        
+        # Mettre à jour le mot de passe
+        user.set_password(new_password)
+        user.save()
+        
+        return JsonResponse({
+            "status": "success",
+            "message": "Mot de passe modifié avec succès"
+        })
+        
+    except json.JSONDecodeError:
+        return JsonResponse({
+            "status": "error", 
+            "message": "Données JSON invalides"
+        }, status=400)
+    except Exception as e:
+        return JsonResponse({
+            "status": "error",
+            "message": f"Une erreur est survenue: {str(e)}"
+        }, status=500)
+
+
+@csrf_exempt
+def get_user(request, user_id):
+    if request.method == 'GET':
+        try:
+            user = Utilisateur.objects.get(id=user_id)
+            return JsonResponse({
+                "id": user.id,
+                "first_name": user.prenom,
+                "last_name": user.nom,
+                "email": user.email,
+                "username": user.email.split('@')[0],  # Utiliser la partie avant @ comme nom d'utilisateur
+                "role": user.role,
+                "profile_image": None  # Vous pouvez ajouter cette fonctionnalité plus tard
+            })
+        except Utilisateur.DoesNotExist:
+            return JsonResponse({"error": "Utilisateur non trouvé"}, status=404)
+    
+    return JsonResponse({"error": "Méthode non autorisée"}, status=405)
+
+
+@csrf_exempt
+def update_user(request, user_id):
+    if request.method == 'PUT':
+        try:
+            data = json.loads(request.body)
+            user = Utilisateur.objects.get(id=user_id)
+            
+            # Update user fields if they exist in the request data
+            if 'nom' in data:
+                user.nom = data['nom']
+            if 'prenom' in data:
+                user.prenom = data['prenom']
+            if 'email' in data:
+                # Check if email already exists for another user
+                if Utilisateur.objects.filter(email=data['email']).exclude(id=user_id).exists():
+                    return JsonResponse({"error": "L'email existe déjà"}, status=400)
+                user.email = data['email']
+            if 'role' in data:
+                user.role = data['role']
+            
+            user.save()
+            
+            return JsonResponse({
+                "message": "Utilisateur mis à jour avec succès",
+                "user": {
+                    "id": user.id,
+                    "nom": user.nom,
+                    "prenom": user.prenom,
+                    "email": user.email,
+                    "role": user.role
+                }
+            })
+        except Utilisateur.DoesNotExist:
+            return JsonResponse({"error": "Utilisateur non trouvé"}, status=404)
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "Données JSON invalides"}, status=400)
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
+    
+    return JsonResponse({"error": "Méthode non autorisée"}, status=405)

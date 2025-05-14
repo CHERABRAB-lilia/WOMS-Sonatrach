@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
+
 const Profile = () => {
   const navigate = useNavigate();
+  
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -16,9 +18,12 @@ const Profile = () => {
     email: "",
     username: "",
     role: "",
-  
     profileImage: null
   });
+  
+  // Ini
+  // tialiser currentUser après userData
+  const [currentUser, setCurrentUser] = useState(null);
   
   // États pour la modification du mot de passe
   const [passwordData, setPasswordData] = useState({
@@ -37,6 +42,17 @@ const Profile = () => {
 
   // Récupérer les données de l'utilisateur connecté
   useEffect(() => {
+    // Get user data from localStorage
+    const userDataFromStorage = {
+      id: localStorage.getItem("userId"),
+      name: localStorage.getItem("userName"),
+      role: localStorage.getItem("userRole"),
+      email: localStorage.getItem("userEmail"),
+    };
+    
+    // Mettre à jour currentUser avec les données du localStorage
+    setCurrentUser(userDataFromStorage);
+    
     const fetchUserData = async () => {
       try {
         setLoading(true);
@@ -47,7 +63,7 @@ const Profile = () => {
           throw new Error("Utilisateur non connecté");
         }
         
-        // Remplacez cette URL par votre endpoint API réel
+        // Utiliser l'endpoint correct pour récupérer les données utilisateur
         const response = await fetch(`http://localhost:8000/api/users/${userId}/`);
         
         if (!response.ok) {
@@ -56,13 +72,12 @@ const Profile = () => {
         
         const data = await response.json();
         setUserData({
-          id: data.id || userId,
-          firstName: data.first_name || "",
-          lastName: data.last_name || "",
+          id: data.id,
+          firstName: data.first_name || data.prenom || "",
+          lastName: data.last_name || data.nom || "",
           email: data.email || "",
-          username: data.username || "",
+          username: data.username || data.email?.split('@')[0] || "",
           role: data.role || localStorage.getItem("userRole") || "",
-
           profileImage: data.profile_image || null
         });
         
@@ -71,21 +86,6 @@ const Profile = () => {
         console.error("Erreur lors de la récupération des données utilisateur:", err);
         setError(err.message);
         setLoading(false);
-        
-        // Données de test en cas d'erreur
-        const userId = localStorage.getItem("userId");
-        const userRole = localStorage.getItem("userRole");
-        
-        setUserData({
-          id: userId || "1",
-          firstName: "Utilisateur",
-          lastName: "Test",
-          email: "utilisateur@example.com",
-          username: "user_test",
-          role: userRole || "chef de projet",
-
-          profileImage: null
-        });
       }
     };
     
@@ -128,8 +128,8 @@ const Profile = () => {
     if (!passwordData.newPassword) {
       errors.newPassword = "Le nouveau mot de passe est requis";
       isValid = false;
-    } else if (passwordData.newPassword.length < 8) {
-      errors.newPassword = "Le mot de passe doit contenir au moins 8 caractères";
+    } else if (passwordData.newPassword.length < 6) {  // Modifié de 8 à 6 caractères
+      errors.newPassword = "Le mot de passe doit contenir au moins 6 caractères";
       isValid = false;
     }
     
@@ -158,36 +158,46 @@ const Profile = () => {
     try {
       setSaving(true);
       
-      // Remplacez cette URL par votre endpoint API réel
-      const response = await fetch(`http://localhost:8000/api/users/${userData.id}/change-password/`, {
+      // Utiliser l'endpoint change_password du backend
+      const response = await fetch(`http://localhost:8000/api/change_password/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
+          user_id: userData.id,
           current_password: passwordData.currentPassword,
           new_password: passwordData.newPassword
         })
       });
       
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || `Erreur HTTP: ${response.status}`);
+      // Vérifier si la réponse est au format JSON
+      const contentType = response.headers.get("content-type");
+      if (contentType && contentType.indexOf("application/json") !== -1) {
+        const responseData = await response.json();
+        
+        if (response.ok) {
+          // Réinitialiser les champs du mot de passe
+          setPasswordData({
+            currentPassword: "",
+            newPassword: "",
+            confirmPassword: ""
+          });
+          
+          setSuccessMessage("Mot de passe modifié avec succès");
+          
+          // Masquer le message après 3 secondes
+          setTimeout(() => {
+            setSuccessMessage("");
+          }, 3000);
+        } else {
+          throw new Error(responseData.message || "Erreur lors de la modification du mot de passe");
+        }
+      } else {
+        // La réponse n'est pas au format JSON
+        const textResponse = await response.text();
+        throw new Error("Le serveur a renvoyé une réponse non valide. Veuillez vérifier que le serveur backend est en cours d'exécution.");
       }
-      
-      // Réinitialiser les champs du mot de passe
-      setPasswordData({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: ""
-      });
-      
-      setSuccessMessage("Mot de passe modifié avec succès");
-      
-      // Masquer le message après 3 secondes
-      setTimeout(() => {
-        setSuccessMessage("");
-      }, 3000);
       
     } catch (err) {
       console.error("Erreur lors de la modification du mot de passe:", err);
