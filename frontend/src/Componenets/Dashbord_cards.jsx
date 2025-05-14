@@ -96,14 +96,14 @@ const Dashboard = () => {
 
     return {
       width: `${progress}%`,
-      backgroundColor: color
+      backgroundColor: color,
     };
   };
 
   // Fonction pour formater la date en français
   const formatDate = (dateString) => {
-    const options = { year: 'numeric', month: 'long', day: 'numeric' };
-    return new Date(dateString).toLocaleDateString('fr-FR', options);
+    const options = { year: "numeric", month: "long", day: "numeric" };
+    return new Date(dateString).toLocaleDateString("fr-FR", options);
   };
 
   // Rediriger vers la page détail du projet
@@ -135,18 +135,24 @@ const Dashboard = () => {
       </div>
 
       {loading && <p className="text-center py-4">Chargement des projets...</p>}
-      
+
       {error && (
-        <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-4" role="alert">
+        <div
+          className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-4"
+          role="alert"
+        >
           <p className="font-bold">Erreur</p>
-          <p>Une erreur est survenue lors du chargement des projets. Données de test affichées.</p>
+          <p>
+            Une erreur est survenue lors du chargement des projets. Données de
+            test affichées.
+          </p>
         </div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {projects.map((project) => (
-          <div 
-            key={project.id} 
+          <div
+            key={project.id}
             className="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200 hover:shadow-lg transition-shadow"
           >
             <div className="p-5">
@@ -156,24 +162,24 @@ const Dashboard = () => {
                   {project.status}
                 </span>
               </div>
-              
+
               <p className="text-gray-600 mb-4 h-12 overflow-hidden">
                 {project.puit}
               </p>
-              
+
               <div className="mb-4">
                 <div className="flex justify-between text-sm mb-1">
                   <span className="text-gray-600">Progression</span>
                   <span className="font-medium">{project.progress}%</span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div 
-                    className="h-2 rounded-full transition-all duration-300" 
+                  <div
+                    className="h-2 rounded-full transition-all duration-300"
                     style={getProgressBarStyle(project.progress)}
                   ></div>
                 </div>
               </div>
-              
+
               <div className="flex justify-between mb-4 text-sm">
                 <div>
                   <span className="text-gray-600 block">Chef de projet</span>
@@ -184,20 +190,25 @@ const Dashboard = () => {
                   <span className="font-medium">{formatDate(project.dateDebut)}</span>
                 </div>
               </div>
-              
+
               <button
                 onClick={() => handleViewDetails(project.id)}
                 className="w-full py-2 bg-[#EC8C34] hover:bg-[#d07a2a] text-white font-medium rounded-md transition-colors flex items-center justify-center"
               >
                 <span>Voir les détails</span>
-                <svg 
-                  xmlns="http://www.w3.org/2000/svg" 
-                  className="h-4 w-4 ml-2" 
-                  fill="none" 
-                  viewBox="0 0 24 24" 
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-4 w-4 ml-2"
+                  fill="none"
+                  viewBox="0 0 24 24"
                   stroke="currentColor"
                 >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 5l7 7-7 7"
+                  />
                 </svg>
               </button>
             </div>
@@ -207,22 +218,26 @@ const Dashboard = () => {
 
       {projects.length === 0 && !loading && (
         <div className="text-center py-10">
-          <svg 
-            xmlns="http://www.w3.org/2000/svg" 
-            className="h-16 w-16 text-gray-400 mx-auto mb-4" 
-            fill="none" 
-            viewBox="0 0 24 24" 
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-16 w-16 text-gray-400 mx-auto mb-4"
+            fill="none"
+            viewBox="0 0 24 24"
             stroke="currentColor"
           >
-            <path 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
-              strokeWidth={1} 
-              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" 
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={1}
+              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
             />
           </svg>
-          <h3 className="text-lg font-medium text-gray-900">Aucun projet trouvé</h3>
-          <p className="mt-1 text-gray-500">Aucun projet n'est disponible pour le moment.</p>
+          <h3 className="text-lg font-medium text-gray-900">
+            Aucun projet trouvé
+          </h3>
+          <p className="mt-1 text-gray-500">
+            Aucun projet n'est disponible pour le moment.
+          </p>
         </div>
       )}
     </div>

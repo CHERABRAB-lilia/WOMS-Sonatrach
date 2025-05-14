@@ -26,5 +26,7 @@ urlpatterns = [
     path("api/progression/<int:projet_id>/", views.get_progression_totale),
     path('api/projets/<int:projet_id>/details/', views.get_project_details, name='projet-details'),
 
+    path('api/daily-costs/', views.get_daily_costs, name='daily_costs'),
+    path('api/projet/<int:projet_id>/phase-costs/', views.get_phase_costs, name='phase_costs'),
 
 ]

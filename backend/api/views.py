@@ -1,4 +1,5 @@
 import base64
+import datetime
 import io
 from django.utils import timezone 
 from decimal import Decimal, InvalidOperation
@@ -9,10 +10,14 @@ from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
 import logging
+from django.db.models import Sum
+from django.db.models.functions import TruncDay
 import json
 from .models import Rapport, Utilisateur
 import pandas as pd
 import openpyxl
+from decimal import Decimal
+
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.models import User
 import logging
@@ -1359,3 +1364,137 @@ def get_project_details(request, projet_id):
         # Ajouter une gestion d'erreur générique pour éviter les erreurs 500
         print(f"Erreur dans get_project_details: {str(e)}")
         return Response({"error": f"Une erreur est survenue: {str(e)}"}, status=500)
+def get_daily_costs(request):
+    # Récupérer le paramètre de période (mois-année) depuis la requête
+    period = request.GET.get('period', None)
+    projet_id = request.GET.get('projet_id', None)
+    
+    try:
+        if period:
+            year, month = map(int, period.split('-'))
+            start_date = datetime.date(year, month, 1)
+            
+            # Déterminer le dernier jour du mois
+            if month == 12:
+                end_date = datetime.date(year + 1, 1, 1) - datetime.timedelta(days=1)
+            else:
+                end_date = datetime.date(year, month + 1, 1) - datetime.timedelta(days=1)
+        else:
+            # Par défaut, utiliser le mois courant
+            today = datetime.date.today()
+            
+            start_date = datetime.date(today.year, today.month, 1)
+            if today.month == 12:
+                end_date = datetime.date(today.year + 1, 1, 1) - datetime.timedelta(days=1)
+            else:
+                end_date = datetime.date(today.year, today.month + 1, 1) - datetime.timedelta(days=1)
+        
+        # Base query
+        query = Rapport.objects.filter(date_creation__gte=start_date, date_creation__lte=end_date)
+        
+        # Filtrer par projet si spécifié
+        if projet_id:
+            query = query.filter(forage_projet_id=projet_id)
+        
+        # Agréger les coûts par jour
+        daily_costs = query.annotate(
+            day=TruncDay('date_creation')
+        ).values('day').annotate(
+            total_cost=Sum('cout')
+        ).order_by('day')
+        
+        # Calculer le coût total du mois
+        total_month_cost = query.aggregate(Sum('cout'))['cout__sum'] or 0
+        
+        # Formater les données pour le frontend
+        formatted_data = []
+        for entry in daily_costs:
+            formatted_data.append({
+                'day': entry['day'].day,  # Jour du mois (nombre)
+                'date': entry['day'].strftime('%Y-%m-%d'),  # Date complète
+                'cost': float(entry['total_cost'])  # Conversion Decimal en float pour JSON
+            })
+        
+        # Obtenir la liste des périodes disponibles (mois avec des rapports)
+        available_periods = Rapport.objects.dates('date_creation', 'month', order='DESC')
+        periods_list = []
+        for date in available_periods:
+            period_value = f"{date.year}-{date.month}"
+            period_label = date.strftime('%B %Y')
+            periods_list.append({
+                'value': period_value,
+                'label': period_label
+            })
+
+            
+        
+        return JsonResponse({
+            'success': True,
+            'data': formatted_data,
+            'totalMonthCost': float(total_month_cost),
+            'availablePeriods': periods_list
+        })
+    
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'error': str(e)
+        }, status=400)
+    
+
+
+def get_phase_costs(request, projet_id):
+    try:
+        # Récupérer la prévision du projet
+        prevision = Prevision.objects.get(projet_id=projet_id)
+        
+        # Agrégation des coûts par phase
+        operations = Operation.objects.filter(prevision=prevision)
+        
+        # Calcul des coûts réels par phase
+        phase_costs_actual = operations.values('phase').annotate(
+            total_actual=Sum('cout_operation_actual')
+        ).order_by('phase')
+        
+        # Calcul des coûts prévus par phase (optionnel)
+        phase_costs_prev = operations.values('phase').annotate(
+            total_prev=Sum('cout_operation_prev')
+        ).order_by('phase')
+        
+        # Calcul du coût total réel
+        total_actual = sum(item['total_actual'] for item in phase_costs_actual)
+        
+        # Préparation des données pour le frontend
+        data = []
+        for phase in phase_costs_actual:
+            phase_name = phase['phase']
+            actual_cost = phase['total_actual']
+            
+            # Trouver le coût prévu correspondant (optionnel)
+            prev_cost = next(
+                (item['total_prev'] for item in phase_costs_prev 
+                 if item['phase'] == phase_name), 
+                Decimal('0.00')
+            )
+            
+            data.append({
+                'phase': phase_name,
+                'actual_cost': float(actual_cost),
+                'prev_cost': float(prev_cost),
+                'percentage': float((actual_cost / total_actual) * 100) if total_actual > 0 else 0
+            })
+        
+        response_data = {
+            'success': True,
+            'data': data,
+            'total_actual': float(total_actual),
+            'total_prev': float(sum(item['total_prev'] for item in phase_costs_prev)),
+        }
+        
+        return JsonResponse(response_data)
+        
+    except Prevision.DoesNotExist:
+        return JsonResponse({
+            'success': False,
+            'error': 'Aucune prévision trouvée pour ce projet'
+        }, status=404)
