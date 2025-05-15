@@ -1146,9 +1146,12 @@ def apercu_rapport(request, rapport_id):
 
 
 
-
 @csrf_exempt
 def calculer_progression_projet(projet_id):
+    """
+    Calcule la progression du projet basée principalement sur les jours écoulés,
+    en tenant compte des phases du projet et des opérations réalisées.
+    """
     projet = ProjetForage.objects.get(id=projet_id)
     prevision = projet.prevision
     operations = list(Operation.objects.filter(prevision=prevision).order_by('id'))
@@ -1166,100 +1169,129 @@ def calculer_progression_projet(projet_id):
             phase += '"'
         return phase
 
+    # Récupération des jours effectifs du projet
+    jours_effectifs = len(set(r.jour_actuel for r in rapports if r.jour_actuel))
+    print(f"Jours effectifs travaillés: {jours_effectifs}")
+
+    # Récupération de la durée prévue du projet (en jours)
+    duree_totale_prevue = sum(op.temps_operation_prev for op in operations)
+    print(f"Durée totale prévue: {duree_totale_prevue} jours")
+
+    if duree_totale_prevue == 0:
+        return 0.0, {"26\"": 0.0, "16\"": 0.0, "12.25\"": 0.0, "8.5\"": 0.0}
+
+    # Opérations rapportées et par phase
     operations_rapportees = list(dict.fromkeys(r.operation for r in rapports if r.operation))
     print(f"Opérations rapportées: {operations_rapportees}")
-    dernier_operation = operations_rapportees[-1] if operations_rapportees else None
-    print(f"Dernière opération: {dernier_operation}")
+    
+    # Dernière opération rapportée
+    dernier_rapport = rapports.last()
+    derniere_operation = dernier_rapport.operation if dernier_rapport else None
+    print(f"Dernière opération: {derniere_operation}")
 
-    rapports_par_operation = {}
-    for op_name in operations_rapportees:
-        rapports_par_operation[op_name] = len([r for r in rapports if r.operation == op_name])
-    print(f"Rapports par opération: {rapports_par_operation}")
-
-    operations_par_nom = {op.nom_operation: op for op in operations}
-    ordre_operations = [op.nom_operation for op in operations]
-
+    # Regrouper les opérations par phase
     operations_par_phase = defaultdict(list)
     for op in operations:
-        phase_originale = op.phase
         phase_normalisee = normaliser_phase(op.phase)
-        print(f"Normalisation de phase: '{phase_originale}' -> '{phase_normalisee}'")
         operations_par_phase[phase_normalisee].append(op)
-
+    
+    # Calculer le temps prévu par phase
     phases_fixes = ['26"', '16"', '12.25"', '8.5"']
-    progression_par_phase = {phase: 0.0 for phase in phases_fixes}
+    temps_prevu_par_phase = {phase: sum(op.temps_operation_prev for op in operations_par_phase.get(phase, [])) 
+                           for phase in phases_fixes}
+    print(f"Temps prévu par phase: {temps_prevu_par_phase}")
+
+    # Récupérer les rapports par opération et par phase
+    rapports_par_operation = {}
+    for op_name in operations_rapportees:
+        rapports_par_operation[op_name] = [r for r in rapports if r.operation == op_name]
+    
+    # Déterminer la phase actuelle
+    phase_actuelle = None
+    if derniere_operation:
+        for op in operations:
+            if op.nom_operation == derniere_operation:
+                phase_actuelle = normaliser_phase(op.phase)
+                break
+    
+    print(f"Phase actuelle: {phase_actuelle}")
+
+    # Calculer les jours réels par phase
+    jours_par_phase = {phase: 0 for phase in phases_fixes}
+    
+    for op_name, rapports_op in rapports_par_operation.items():
+        # Trouver la phase de cette opération
+        phase_op = None
+        for op in operations:
+            if op.nom_operation == op_name:
+                phase_op = normaliser_phase(op.phase)
+                break
+        
+        if phase_op in phases_fixes:
+            # Compter les jours uniques pour cette opération
+            jours_uniques = len(set(r.jour_actuel for r in rapports_op if r.jour_actuel))
+            jours_par_phase[phase_op] += jours_uniques
+    
+    print(f"Jours réels par phase: {jours_par_phase}")
+
+    # Calculer la progression par phase
+    progression_par_phase = {}
     progression_totale = 0.0
-
-    for phase in phases_fixes:
-        ops = operations_par_phase.get(phase, [])
-        if not ops:
-            print(f"Phase {phase}: Aucune opération configurée")
-            continue
-
-        total_temps = sum(op.temps_operation_prev for op in ops)
-        if total_temps == 0:
-            print(f"Phase {phase}: Temps total des opérations est zéro")
-            continue
-
-        progression_phase = 0.0
-        print(f"Calcul pour phase {phase} avec {len(ops)} opérations")
-
-        ops_sorted = sorted(ops, key=lambda op: ordre_operations.index(op.nom_operation) if op.nom_operation in ordre_operations else float('inf'))
-
-        for op in ops_sorted:
-            poids = op.temps_operation_prev / total_temps
-            print(f"  - Opération {op.nom_operation}: poids = {poids}")
-
-            if op.nom_operation in operations_rapportees:
-                nb_rapports = rapports_par_operation.get(op.nom_operation, 0)
-
-                # Vérifier si une opération suivante a commencé
-                operation_suivante_commencee = False
-                try:
-                    index_op_globale = ordre_operations.index(op.nom_operation)
-                    for suivante in operations_rapportees:
-                        if suivante in ordre_operations and ordre_operations.index(suivante) > index_op_globale:
-                            operation_suivante_commencee = True
-                            break
-                except ValueError:
-                    pass
-
-                # Calcul initial de l’avancement basé sur les rapports
-                avancement_brut = min(nb_rapports / max(op.temps_operation_prev, 1), 1.0)
-                
-                # Si dépassement de délais : retirer 1 contribution
-                if nb_rapports > op.temps_operation_prev:
-                    reduction = 1 / max(op.temps_operation_prev, 1)
-                    avancement_brut = max(avancement_brut - reduction, 0.0)
-                    print(f"    - Dépassement : retrait d’un rapport => avancement ajusté = {avancement_brut}")
-
-                # Appliquer la règle : terminé uniquement si opération suivante a commencé
-                if operation_suivante_commencee:
-                    avancement = 1.0
-                    print(f"    - Op. suivante commencée → marquée terminée: avancement = 1.0")
-                else:
-                    avancement = avancement_brut
-                    print(f"    - Op. en cours: avancement = {avancement}")
+    
+    for i, phase in enumerate(phases_fixes):
+        temps_prevu = temps_prevu_par_phase.get(phase, 0)
+        jours_reels = jours_par_phase.get(phase, 0)
+        
+        if temps_prevu == 0:
+            # Si aucun temps prévu, vérifier si des phases ultérieures sont commencées
+            if any(jours_par_phase.get(phases_fixes[j], 0) > 0 for j in range(i+1, len(phases_fixes))):
+                progression_phase = 25.0  # Phase considérée terminée
             else:
-                avancement = 0.0
-                print(f"    - Non commencée: avancement = 0.0")
-
-            progression_phase += poids * avancement
-            print(f"    - Contribution à la phase: {poids * avancement}")
-
-        phase_progress = round(min(progression_phase, 1.0) * 25, 2)
-        progression_par_phase[phase] = phase_progress
-        progression_totale += phase_progress
-        print(f"  Progression pour phase {phase}: {phase_progress}%")
-
+                progression_phase = 0.0
+        else:
+            # Calcul basé sur les jours
+            progression_brute = min(jours_reels / temps_prevu, 1.0)
+            
+            # Règles d'ajustement
+            if any(jours_par_phase.get(phases_fixes[j], 0) > 0 for j in range(i+1, len(phases_fixes))):
+                # Si une phase ultérieure a commencé, cette phase est considérée terminée
+                progression_phase = 25.0
+            elif i > 0 and progression_par_phase.get(phases_fixes[i-1], 0) < 25.0:
+                # Si la phase précédente n'est pas terminée, limiter la progression
+                progression_phase = min(progression_brute * 25.0, 
+                                      progression_par_phase.get(phases_fixes[i-1], 0) * 0.8)
+            else:
+                progression_phase = progression_brute * 25.0
+            
+            # Bonus pour les phases qui ont dépassé le temps prévu mais qui ont des opérations suivantes
+            if jours_reels > temps_prevu and phase != phases_fixes[-1] and jours_par_phase.get(phases_fixes[i+1], 0) > 0:
+                # La phase est terminée car la suivante a commencé
+                progression_phase = 25.0
+        
+        progression_par_phase[phase] = round(progression_phase, 2)
+        progression_totale += progression_phase
+    
+    # Ajustement final : progression ne peut pas dépasser la proportion de jours écoulés plus une marge
+    progression_temps = min(jours_effectifs / max(duree_totale_prevue, 1) * 100, 100)
+    marge_progression = 15  # Marge de 15% pour permettre d'avancer plus vite que prévu
+    
+    if progression_totale > progression_temps + marge_progression:
+        facteur_ajustement = (progression_temps + marge_progression) / progression_totale
+        for phase in progression_par_phase:
+            progression_par_phase[phase] = round(progression_par_phase[phase] * facteur_ajustement, 2)
+        progression_totale = round(progression_totale * facteur_ajustement, 2)
+    
+    # Garantir que la progression totale ne dépasse pas 100%
+    progression_totale = min(round(progression_totale, 2), 100.0)
+    
     print("===== Résultat de la progression du projet =====")
-    print("Projet ID :", projet_id)
-    print("Progression totale :", round(progression_totale, 2), "%")
-    print("Progression par phase :", progression_par_phase)
+    print("Projet ID:", projet_id)
+    print("Jours effectifs / Durée prévue:", jours_effectifs, "/", duree_totale_prevue)
+    print("Progression totale:", progression_totale, "%")
+    print("Progression par phase:", progression_par_phase)
     print("===============================================")
 
-    return round(progression_totale, 2), progression_par_phase
-
+    return progression_totale, progression_par_phase
 
 
 
