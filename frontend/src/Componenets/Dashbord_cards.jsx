@@ -95,7 +95,7 @@ const Dashboard = () => {
 
   // Rediriger vers la page détail du projet
   const handleViewDetails = (projectId) => {
-    navigate(`/projet/${projectId}`);
+    navigate(`/dashboard/${projectId}`);
   };
 
   // Obtenir le style de statut (couleur du badge)

@@ -18,6 +18,7 @@ import NotificationsPage from './Pages/Notifications';
 
 
 
+
 function App() {
   return (
     <Router>
@@ -25,11 +26,13 @@ function App() {
         <Route path="/" element={<Connexion />} />
         <Route path="/adduser" element={<User />} />
         <Route path="/projet_1" element={<Projets_1 />} />
+          <Route path="/projet_1" element={<Projets_1 />} />
+
         <Route path="/projet_2" element={<Projets_2 />} />
         <Route path="/rapport/:nomProjet" element={<Rapports />} />
         <Route path="/prevision/:projetId" element={<PrevisionPage />} />
         <Route path="/SideBar" element={<SideBar />} />
-        <Route path="/projet/:id" element={<DashboardDetailsPage />} />
+        <Route path="/dashboard/:id" element={<DashboardDetailsPage />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/profile" element={<Profile />} /> {/* Ajout de la route pour Profile */}

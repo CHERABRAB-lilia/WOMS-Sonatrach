@@ -39,8 +39,19 @@ const SideBar = () => {
     }
   };
 
-  const isLinkActive = (path) => {
-    return location.pathname === path;
+  // Cette fonction est plus claire pour vérifier si un lien doit être actif
+  const isProjectsActive = () => {
+    return location.pathname.startsWith("/projet") || 
+           location.pathname.startsWith("/prevision") ||
+           location.pathname.startsWith("/rapport");
+  };
+
+  const isDashboardActive = () => {
+    return location.pathname.startsWith("/dashboard");
+  };
+
+  const isUsersActive = () => {
+    return location.pathname.startsWith("/adduser");
   };
 
   return (
@@ -55,62 +66,56 @@ const SideBar = () => {
 
         <nav className="px-4 space-y-2">
           <NavLink to="/dashboard">
-            {({ isActive }) => (
-              <div
-                className={`flex items-center gap-3 px-4 py-2 rounded-lg font-medium ${
-                  isActive
-                    ? "bg-[#EC8C34] text-white"
-                    : "text-gray-700 hover:bg-gray-100"
-                }`}
-              >
-                <img
-                  src={DashboardIcon}
-                  alt="Dashboard Icon"
-                  className={`w-5 h-5 ${isActive ? "brightness-0 invert" : ""}`}
-                />
-                <span>Dashboard</span>
-              </div>
-            )}
+            <div
+              className={`flex items-center gap-3 px-4 py-2 rounded-lg font-medium ${
+                isDashboardActive()
+                  ? "bg-[#EC8C34] text-white"
+                  : "text-gray-700 hover:bg-gray-100"
+              }`}
+            >
+              <img
+                src={DashboardIcon}
+                alt="Dashboard Icon"
+                className={`w-5 h-5 ${isDashboardActive() ? "brightness-0 invert" : ""}`}
+              />
+              <span>Dashboard</span>
+            </div>
           </NavLink>
 
           <NavLink to="/projet_1">
-            {({ isActive }) => (
-              <div
-                className={`flex items-center gap-3 px-4 py-2 rounded-lg font-medium ${
-                  isActive
-                    ? "bg-[#EC8C34] text-white"
-                    : "text-gray-700 hover:bg-gray-100"
-                }`}
-              >
-                <img
-                  src={isActive ? ProjetsIcon : ProjetsIcon}
-                  alt="Projets Icon"
-                  className={`w-5 h-5 ${isActive ? "brightness-0 invert" : ""}`}
-                />
-                <span>Projets</span>
-              </div>
-            )}
+            <div
+              className={`flex items-center gap-3 px-4 py-2 rounded-lg font-medium ${
+                isProjectsActive()
+                  ? "bg-[#EC8C34] text-white"
+                  : "text-gray-700 hover:bg-gray-100"
+              }`}
+            >
+              <img
+                src={ProjetsIcon}
+                alt="Projets Icon"
+                className={`w-5 h-5 ${isProjectsActive() ? "brightness-0 invert" : ""}`}
+              />
+              <span>Projets</span>
+            </div>
           </NavLink>
 
           {(currentUser?.role === "chef" ||
             currentUser?.role === "top manager") && (
             <NavLink to="/adduser">
-              {({ isActive }) => (
-                <div
-                  className={`flex items-center gap-3 px-4 py-2 rounded-lg font-medium ${
-                    isActive
-                      ? "bg-[#EC8C34] text-white"
-                      : "text-gray-700 hover:bg-gray-100"
-                  }`}
-                >
-                  <img
-                    src={isActive ? UsersIcon  : UsersIconWhite}
-                    alt="Utilisateurs Icon"
-                    className="w-5 h-5"
-                  />
-                  <span>Utilisateurs</span>
-                </div>
-              )}
+              <div
+                className={`flex items-center gap-3 px-4 py-2 rounded-lg font-medium ${
+                  isUsersActive()
+                    ? "bg-[#EC8C34] text-white"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                <img
+                  src={isUsersActive() ? UsersIcon : UsersIconWhite}
+                  alt="Utilisateurs Icon"
+                  className="w-5 h-5"
+                />
+                <span>Utilisateurs</span>
+              </div>
             </NavLink>
           )}
         </nav>
