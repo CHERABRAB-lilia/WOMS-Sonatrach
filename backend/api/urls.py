@@ -24,4 +24,12 @@ urlpatterns = [
     path('api/change_password/', views.change_password, name='change_password'),  # Changed from change-password to change_password
     path('api/users/<int:user_id>/', views.get_user, name='get_user'),
     path('api/users/<int:user_id>/update/', views.update_user, name='update_user'),
+    path('api/projet/<int:projet_id>/prog/', views.calculer_progression_projet),
+    path('api/projet/<int:projet_id>/prog/', views.calculer_progression_projet),
+    path("api/progression/<int:projet_id>/", views.get_progression_totale),
+    path('api/projets/<int:projet_id>/details/', views.get_project_details, name='projet-details'),
+
+    path('api/daily-costs/', views.get_daily_costs, name='daily_costs'),
+    path('api/projet/<int:projet_id>/phase-costs/', views.get_phase_costs, name='phase_costs'),
+
 ]

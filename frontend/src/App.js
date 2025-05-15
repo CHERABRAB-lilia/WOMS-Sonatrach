@@ -14,6 +14,8 @@ import User from "./Pages/Users";
 import Profile from "./Pages/Profile"; // Importez le composant Profile
 import DashboardDetails from './Componenets/DashboardDetails';
 import DashboardDetailsPage from './Pages/DashboardDetails';
+import NotificationsPage from './Pages/Notifications';
+
 
 
 function App() {
@@ -29,6 +31,7 @@ function App() {
         <Route path="/SideBar" element={<SideBar />} />
         <Route path="/projet/:id" element={<DashboardDetailsPage />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/profile" element={<Profile />} /> {/* Ajout de la route pour Profile */}
       </Routes>
     </Router>

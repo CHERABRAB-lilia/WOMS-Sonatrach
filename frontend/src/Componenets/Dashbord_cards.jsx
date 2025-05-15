@@ -1,30 +1,43 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-
+import axios from "axios";
 const Dashboard = () => {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const navigate = useNavigate();
-
+ 
   // Fetch projects data
-  useEffect(() => {
-    const fetchProjects = async () => {
-      try {
-        setLoading(true);
-        // Remplacez l'URL par votre endpoint API réel
-        const response = await fetch("http://localhost:8000/api/projects/");
-        
-        if (!response.ok) {
-          throw new Error(`Erreur HTTP: ${response.status}`);
-        }
-        
-        const data = await response.json();
-        setProjects(data);
-        setLoading(false);
-      } catch (err) {
-        setError(err.message);
-        setLoading(false);
+ useEffect(() => {
+  const fetchProjects = async () => {
+    try {
+      setLoading(true);
+      const userId = localStorage.getItem("userId");
+      if (!userId) throw new Error("User ID not found in localStorage");
+
+      const response = await axios.get("http://127.0.0.1:8000/api/projets/", {
+        params: { current_user_id: userId }
+      });
+
+      const projets  = response.data;
+      
+      // Pour chaque projet, récupérer la progression
+      const projetsAvecProgression = await Promise.all(
+        projets.map(async (projet) => {
+          try {
+            const progressRes = await axios.get(`http://127.0.0.1:8000/api/progression/${projet.id}/`);
+            return { ...projet, progress: progressRes.data.progression_totale };
+          } catch (err) {
+            console.error(`Erreur progression pour projet ${projet.id}`, err);
+            return { ...projet, progress: 0 };
+          }
+        })
+      );
+
+      setProjects(projetsAvecProgression);
+    } catch (err) {
+      console.error("Erreur de chargement :", err.message);
+      setError(err.message);
         
         // Données de test en cas d'erreur de chargement
         setProjects([
@@ -83,14 +96,14 @@ const Dashboard = () => {
 
     return {
       width: `${progress}%`,
-      backgroundColor: color
+      backgroundColor: color,
     };
   };
 
   // Fonction pour formater la date en français
   const formatDate = (dateString) => {
-    const options = { year: 'numeric', month: 'long', day: 'numeric' };
-    return new Date(dateString).toLocaleDateString('fr-FR', options);
+    const options = { year: "numeric", month: "long", day: "numeric" };
+    return new Date(dateString).toLocaleDateString("fr-FR", options);
   };
 
   // Rediriger vers la page détail du projet
@@ -105,7 +118,7 @@ const Dashboard = () => {
         return "bg-blue-100 text-blue-800";
       case "Planifié":
         return "bg-purple-100 text-purple-800";
-      case "Terminé":
+      case "Termine":
         return "bg-green-100 text-green-800";
       case "En attente":
         return "bg-yellow-100 text-yellow-800";
@@ -122,69 +135,80 @@ const Dashboard = () => {
       </div>
 
       {loading && <p className="text-center py-4">Chargement des projets...</p>}
-      
+
       {error && (
-        <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-4" role="alert">
+        <div
+          className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mb-4"
+          role="alert"
+        >
           <p className="font-bold">Erreur</p>
-          <p>Une erreur est survenue lors du chargement des projets. Données de test affichées.</p>
+          <p>
+            Une erreur est survenue lors du chargement des projets. Données de
+            test affichées.
+          </p>
         </div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {projects.map((project) => (
-          <div 
-            key={project.id} 
+          <div
+            key={project.id}
             className="bg-white rounded-lg shadow-md overflow-hidden border border-gray-200 hover:shadow-lg transition-shadow"
           >
             <div className="p-5">
               <div className="flex justify-between items-start mb-4">
-                <h2 className="text-xl font-semibold text-gray-800">{project.title}</h2>
+                <h2 className="text-xl font-semibold text-gray-800">{project.nom}</h2>
                 <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusStyle(project.status)}`}>
                   {project.status}
                 </span>
               </div>
-              
+
               <p className="text-gray-600 mb-4 h-12 overflow-hidden">
-                {project.description}
+                {project.puit}
               </p>
-              
+
               <div className="mb-4">
                 <div className="flex justify-between text-sm mb-1">
                   <span className="text-gray-600">Progression</span>
                   <span className="font-medium">{project.progress}%</span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div 
-                    className="h-2 rounded-full transition-all duration-300" 
+                  <div
+                    className="h-2 rounded-full transition-all duration-300"
                     style={getProgressBarStyle(project.progress)}
                   ></div>
                 </div>
               </div>
-              
+
               <div className="flex justify-between mb-4 text-sm">
                 <div>
                   <span className="text-gray-600 block">Chef de projet</span>
-                  <span className="font-medium">{project.manager}</span>
+                  <span className="font-medium">{project.created_by}</span>
                 </div>
                 <div className="text-right">
-                  <span className="text-gray-600 block">Échéance</span>
-                  <span className="font-medium">{formatDate(project.deadline)}</span>
+                  <span className="text-gray-600 block">Date de début </span>
+                  <span className="font-medium">{formatDate(project.dateDebut)}</span>
                 </div>
               </div>
-              
+
               <button
                 onClick={() => handleViewDetails(project.id)}
                 className="w-full py-2 bg-[#EC8C34] hover:bg-[#d07a2a] text-white font-medium rounded-md transition-colors flex items-center justify-center"
               >
                 <span>Voir les détails</span>
-                <svg 
-                  xmlns="http://www.w3.org/2000/svg" 
-                  className="h-4 w-4 ml-2" 
-                  fill="none" 
-                  viewBox="0 0 24 24" 
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-4 w-4 ml-2"
+                  fill="none"
+                  viewBox="0 0 24 24"
                   stroke="currentColor"
                 >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 5l7 7-7 7"
+                  />
                 </svg>
               </button>
             </div>
@@ -194,22 +218,26 @@ const Dashboard = () => {
 
       {projects.length === 0 && !loading && (
         <div className="text-center py-10">
-          <svg 
-            xmlns="http://www.w3.org/2000/svg" 
-            className="h-16 w-16 text-gray-400 mx-auto mb-4" 
-            fill="none" 
-            viewBox="0 0 24 24" 
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-16 w-16 text-gray-400 mx-auto mb-4"
+            fill="none"
+            viewBox="0 0 24 24"
             stroke="currentColor"
           >
-            <path 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
-              strokeWidth={1} 
-              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" 
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={1}
+              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
             />
           </svg>
-          <h3 className="text-lg font-medium text-gray-900">Aucun projet trouvé</h3>
-          <p className="mt-1 text-gray-500">Aucun projet n'est disponible pour le moment.</p>
+          <h3 className="text-lg font-medium text-gray-900">
+            Aucun projet trouvé
+          </h3>
+          <p className="mt-1 text-gray-500">
+            Aucun projet n'est disponible pour le moment.
+          </p>
         </div>
       )}
     </div>

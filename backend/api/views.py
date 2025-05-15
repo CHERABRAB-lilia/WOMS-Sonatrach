@@ -1,4 +1,5 @@
 import base64
+import datetime
 import io
 from django.utils import timezone 
 from decimal import Decimal, InvalidOperation
@@ -9,10 +10,14 @@ from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
 import logging
+from django.db.models import Sum
+from django.db.models.functions import TruncDay
 import json
 from .models import Rapport, Utilisateur
 import pandas as pd
 import openpyxl
+from decimal import Decimal
+
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.models import User
 import logging
@@ -31,6 +36,10 @@ from django.http import HttpResponse
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import status
+from collections import defaultdict
+from datetime import date
+from .models import ProjetForage, Operation, Rapport
+
 
 # Ajoutez cet encodeur JSON personnalisé au début de votre fichier views.py
 class CustomJSONEncoder(json.JSONEncoder):
@@ -1251,3 +1260,388 @@ def update_user(request, user_id):
             return JsonResponse({"error": str(e)}, status=500)
     
     return JsonResponse({"error": "Méthode non autorisée"}, status=405)
+
+@csrf_exempt
+def calculer_progression_projet(projet_id):
+    """
+    Calcule la progression du projet basée principalement sur les jours écoulés,
+    en tenant compte des phases du projet et des opérations réalisées.
+    """
+    projet = ProjetForage.objects.get(id=projet_id)
+    prevision = projet.prevision
+    operations = list(Operation.objects.filter(prevision=prevision).order_by('id'))
+    rapports = Rapport.objects.filter(forage_projet=projet).order_by('date_creation', 'jour_actuel')
+
+    def normaliser_phase(phase):
+        phase = phase.strip()
+        if phase.endswith("''"):
+            phase = phase.replace("''", '"')
+        if "1/4" in phase:
+            phase = phase.replace(" 1/4", ".25\"")
+        if "1/2" in phase:
+            phase = phase.replace(" 1/2", ".5\"")
+        if not phase.endswith('"') and not phase.endswith("'"):
+            phase += '"'
+        return phase
+
+    # Récupération des jours effectifs du projet
+    jours_effectifs = len(set(r.jour_actuel for r in rapports if r.jour_actuel))
+    print(f"Jours effectifs travaillés: {jours_effectifs}")
+
+    # Récupération de la durée prévue du projet (en jours)
+    duree_totale_prevue = sum(op.temps_operation_prev for op in operations)
+    print(f"Durée totale prévue: {duree_totale_prevue} jours")
+
+    if duree_totale_prevue == 0:
+        return 0.0, {"26\"": 0.0, "16\"": 0.0, "12.25\"": 0.0, "8.5\"": 0.0}
+
+    # Opérations rapportées et par phase
+    operations_rapportees = list(dict.fromkeys(r.operation for r in rapports if r.operation))
+    print(f"Opérations rapportées: {operations_rapportees}")
+    
+    # Dernière opération rapportée
+    dernier_rapport = rapports.last()
+    derniere_operation = dernier_rapport.operation if dernier_rapport else None
+    print(f"Dernière opération: {derniere_operation}")
+
+    # Regrouper les opérations par phase
+    operations_par_phase = defaultdict(list)
+    for op in operations:
+        phase_normalisee = normaliser_phase(op.phase)
+        operations_par_phase[phase_normalisee].append(op)
+    
+    # Calculer le temps prévu par phase
+    phases_fixes = ['26"', '16"', '12.25"', '8.5"']
+    temps_prevu_par_phase = {phase: sum(op.temps_operation_prev for op in operations_par_phase.get(phase, [])) 
+                           for phase in phases_fixes}
+    print(f"Temps prévu par phase: {temps_prevu_par_phase}")
+
+    # Récupérer les rapports par opération et par phase
+    rapports_par_operation = {}
+    for op_name in operations_rapportees:
+        rapports_par_operation[op_name] = [r for r in rapports if r.operation == op_name]
+    
+    # Déterminer la phase actuelle
+    phase_actuelle = None
+    if derniere_operation:
+        for op in operations:
+            if op.nom_operation == derniere_operation:
+                phase_actuelle = normaliser_phase(op.phase)
+                break
+    
+    print(f"Phase actuelle: {phase_actuelle}")
+
+    # Calculer les jours réels par phase
+    jours_par_phase = {phase: 0 for phase in phases_fixes}
+    
+    for op_name, rapports_op in rapports_par_operation.items():
+        # Trouver la phase de cette opération
+        phase_op = None
+        for op in operations:
+            if op.nom_operation == op_name:
+                phase_op = normaliser_phase(op.phase)
+                break
+        
+        if phase_op in phases_fixes:
+            # Compter les jours uniques pour cette opération
+            jours_uniques = len(set(r.jour_actuel for r in rapports_op if r.jour_actuel))
+            jours_par_phase[phase_op] += jours_uniques
+    
+    print(f"Jours réels par phase: {jours_par_phase}")
+
+    # Calculer la progression par phase
+    progression_par_phase = {}
+    progression_totale = 0.0
+    
+    for i, phase in enumerate(phases_fixes):
+        temps_prevu = temps_prevu_par_phase.get(phase, 0)
+        jours_reels = jours_par_phase.get(phase, 0)
+        
+        if temps_prevu == 0:
+            # Si aucun temps prévu, vérifier si des phases ultérieures sont commencées
+            if any(jours_par_phase.get(phases_fixes[j], 0) > 0 for j in range(i+1, len(phases_fixes))):
+                progression_phase = 25.0  # Phase considérée terminée
+            else:
+                progression_phase = 0.0
+        else:
+            # Calcul basé sur les jours
+            progression_brute = min(jours_reels / temps_prevu, 1.0)
+            
+            # Règles d'ajustement
+            if any(jours_par_phase.get(phases_fixes[j], 0) > 0 for j in range(i+1, len(phases_fixes))):
+                # Si une phase ultérieure a commencé, cette phase est considérée terminée
+                progression_phase = 25.0
+            elif i > 0 and progression_par_phase.get(phases_fixes[i-1], 0) < 25.0:
+                # Si la phase précédente n'est pas terminée, limiter la progression
+                progression_phase = min(progression_brute * 25.0, 
+                                      progression_par_phase.get(phases_fixes[i-1], 0) * 0.8)
+            else:
+                progression_phase = progression_brute * 25.0
+            
+            # Bonus pour les phases qui ont dépassé le temps prévu mais qui ont des opérations suivantes
+            if jours_reels > temps_prevu and phase != phases_fixes[-1] and jours_par_phase.get(phases_fixes[i+1], 0) > 0:
+                # La phase est terminée car la suivante a commencé
+                progression_phase = 25.0
+        
+        progression_par_phase[phase] = round(progression_phase, 2)
+        progression_totale += progression_phase
+    
+    # Ajustement final : progression ne peut pas dépasser la proportion de jours écoulés plus une marge
+    progression_temps = min(jours_effectifs / max(duree_totale_prevue, 1) * 100, 100)
+    marge_progression = 15  # Marge de 15% pour permettre d'avancer plus vite que prévu
+    
+    if progression_totale > progression_temps + marge_progression:
+        facteur_ajustement = (progression_temps + marge_progression) / progression_totale
+        for phase in progression_par_phase:
+            progression_par_phase[phase] = round(progression_par_phase[phase] * facteur_ajustement, 2)
+        progression_totale = round(progression_totale * facteur_ajustement, 2)
+    
+    # Garantir que la progression totale ne dépasse pas 100%
+    progression_totale = min(round(progression_totale, 2), 100.0)
+    
+    print("===== Résultat de la progression du projet =====")
+    print("Projet ID:", projet_id)
+    print("Jours effectifs / Durée prévue:", jours_effectifs, "/", duree_totale_prevue)
+    print("Progression totale:", progression_totale, "%")
+    print("Progression par phase:", progression_par_phase)
+    print("===============================================")
+
+    return progression_totale, progression_par_phase
+
+
+
+@api_view(['GET'])
+def get_progression_totale(request, projet_id):
+    try:
+        progression_totale, _ = calculer_progression_projet(projet_id)
+        return Response({"projet_id": projet_id, "progression_totale": progression_totale})
+    except ProjetForage.DoesNotExist:
+        return Response({"error": "Projet non trouvé"}, status=404)
+@api_view(['GET'])
+def get_project_details(request, projet_id):
+    try:
+        projet = ProjetForage.objects.get(id=projet_id)
+        prevision = projet.prevision
+        operations = Operation.objects.filter(prevision=prevision)
+
+        progression_totale, progression_par_phase = calculer_progression_projet(projet_id)
+
+        # Fonction de normalisation des phases (exactement la même que dans calculer_progression_projet)
+        def normaliser_phase(phase):
+            phase = phase.strip()
+            if phase.endswith("''"):
+                phase = phase.replace("''", '"')
+            if "1/4" in phase:
+                phase = phase.replace(" 1/4", ".25\"")
+            if "1/2" in phase:
+                phase = phase.replace(" 1/2", ".5\"")
+            if not phase.endswith('"') and not phase.endswith("'"):
+                phase = phase + '"'
+            return phase
+
+        # Créer un dictionnaire pour normaliser les phases dans les opérations
+        operations_par_phase = defaultdict(list)
+        for op in operations:
+            phase_normalisee = normaliser_phase(op.phase)  # Normalise la phase de l'opération
+            operations_par_phase[phase_normalisee].append(op)
+
+        # Phases en format BDD et leurs équivalents normalisés
+        phases_fixes_bdd = ['26\'\'', '16\'\'', '12.25', '8.5']
+        phases_normalisees = [normaliser_phase(phase) for phase in phases_fixes_bdd]
+        
+        # Conversion des noms de phases pour l'affichage frontend
+        phase_display_names = {
+            '26"': 'Phase 26"', 
+            '16"': 'Phase 16"', 
+            '12.25"': 'Phase 12" 1/4', 
+            '8.5"': 'Phase 8" 1/2'
+        }
+
+        phases_data = []
+        for idx, (phase_bdd, phase_normalisee) in enumerate(zip(phases_fixes_bdd, phases_normalisees)):
+            # Utiliser la phase normalisée pour accéder aux opérations
+            ops = operations_par_phase.get(phase_normalisee, [])
+            
+            # Vérifier les attributs disponibles pour le modèle Operation
+            # Selon l'erreur, COUT_OPERATION_ACTUAL n'existe pas. Utiliser cout_operation si disponible
+            try:
+                montant_actual = sum(op.cout_operation_actual for op in ops if hasattr(op, 'cout_operation_actual') and op.cout_operation_actual is not None)
+            except AttributeError:
+                # Si cout_operation n'existe pas non plus, utiliser un attribut de coût alternatif ou définir à 0
+                montant_actual = 0
+
+            # Obtenir la progression à partir de la phase normalisée et la convertir pour qu'elle soit sur 100%
+            # Puisque vous avez 4 phases, chacune représentant 25% du total, nous multiplions par 4 pour avoir chaque phase sur 100%
+            progress_raw = progression_par_phase.get(phase_normalisee, 0.0)
+            # Convertir la progression pour qu'elle soit sur 100% au lieu de 25%
+            progress_on_100 = progress_raw * 4 if progress_raw > 0 else 0.0
+            
+            # Limiter à 100% maximum
+            progress_on_100 = min(progress_on_100, 100.0)
+            
+            phases_data.append({
+                "name": phase_display_names.get(phase_normalisee, f"Phase {phase_normalisee}"),
+                "number": idx + 1,
+                "montant": f"{montant_actual} DA",
+                "progress": progress_on_100,  # Progression sur 100% pour chaque phase
+                "cost": float(montant_actual)
+            })
+
+        # Données historiques des coûts (simulation)
+        cost_history = [
+            {"month": m, "cost": float(i * 5000)} for i, m in enumerate([
+                "Jan", "Fév", "Mar", "Avr", "Mai", "Juin",
+                "Juil", "Août", "Sep", "Oct", "Nov", "Déc"
+            ])
+        ]
+
+        return Response({
+            "id": projet.id,
+            "title": projet.nom_projet,
+            "description": f"Puit : {projet.nom_puit}, Lieu : {projet.lieu}",
+            "status": projet.status,
+            "progression_totale": progression_totale,
+            "phases": phases_data,
+            "costHistory": cost_history
+        })
+
+    except ProjetForage.DoesNotExist:
+        return Response({"error": "Projet non trouvé"}, status=404)
+    except Exception as e:
+        # Ajouter une gestion d'erreur générique pour éviter les erreurs 500
+        print(f"Erreur dans get_project_details: {str(e)}")
+        return Response({"error": f"Une erreur est survenue: {str(e)}"}, status=500)
+def get_daily_costs(request):
+    # Récupérer le paramètre de période (mois-année) depuis la requête
+    period = request.GET.get('period', None)
+    projet_id = request.GET.get('projet_id', None)
+    
+    try:
+        if period:
+            year, month = map(int, period.split('-'))
+            start_date = datetime.date(year, month, 1)
+            
+            # Déterminer le dernier jour du mois
+            if month == 12:
+                end_date = datetime.date(year + 1, 1, 1) - datetime.timedelta(days=1)
+            else:
+                end_date = datetime.date(year, month + 1, 1) - datetime.timedelta(days=1)
+        else:
+            # Par défaut, utiliser le mois courant
+            today = datetime.date.today()
+            
+            start_date = datetime.date(today.year, today.month, 1)
+            if today.month == 12:
+                end_date = datetime.date(today.year + 1, 1, 1) - datetime.timedelta(days=1)
+            else:
+                end_date = datetime.date(today.year, today.month + 1, 1) - datetime.timedelta(days=1)
+        
+        # Base query
+        query = Rapport.objects.filter(date_creation__gte=start_date, date_creation__lte=end_date)
+        
+        # Filtrer par projet si spécifié
+        if projet_id:
+            query = query.filter(forage_projet_id=projet_id)
+        
+        # Agréger les coûts par jour
+        daily_costs = query.annotate(
+            day=TruncDay('date_creation')
+        ).values('day').annotate(
+            total_cost=Sum('cout')
+        ).order_by('day')
+        
+        # Calculer le coût total du mois
+        total_month_cost = query.aggregate(Sum('cout'))['cout__sum'] or 0
+        
+        # Formater les données pour le frontend
+        formatted_data = []
+        for entry in daily_costs:
+            formatted_data.append({
+                'day': entry['day'].day,  # Jour du mois (nombre)
+                'date': entry['day'].strftime('%Y-%m-%d'),  # Date complète
+                'cost': float(entry['total_cost'])  # Conversion Decimal en float pour JSON
+            })
+        
+        # Obtenir la liste des périodes disponibles (mois avec des rapports)
+        available_periods = Rapport.objects.dates('date_creation', 'month', order='DESC')
+        periods_list = []
+        for date in available_periods:
+            period_value = f"{date.year}-{date.month}"
+            period_label = date.strftime('%B %Y')
+            periods_list.append({
+                'value': period_value,
+                'label': period_label
+            })
+
+            
+        
+        return JsonResponse({
+            'success': True,
+            'data': formatted_data,
+            'totalMonthCost': float(total_month_cost),
+            'availablePeriods': periods_list
+        })
+    
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'error': str(e)
+        }, status=400)
+    
+
+
+def get_phase_costs(request, projet_id):
+    try:
+        # Récupérer la prévision du projet
+        prevision = Prevision.objects.get(projet_id=projet_id)
+        
+        # Agrégation des coûts par phase
+        operations = Operation.objects.filter(prevision=prevision)
+        
+        # Calcul des coûts réels par phase
+        phase_costs_actual = operations.values('phase').annotate(
+            total_actual=Sum('cout_operation_actual')
+        ).order_by('phase')
+        
+        # Calcul des coûts prévus par phase (optionnel)
+        phase_costs_prev = operations.values('phase').annotate(
+            total_prev=Sum('cout_operation_prev')
+        ).order_by('phase')
+        
+        # Calcul du coût total réel
+        total_actual = sum(item['total_actual'] for item in phase_costs_actual)
+        
+        # Préparation des données pour le frontend
+        data = []
+        for phase in phase_costs_actual:
+            phase_name = phase['phase']
+            actual_cost = phase['total_actual']
+            
+            # Trouver le coût prévu correspondant (optionnel)
+            prev_cost = next(
+                (item['total_prev'] for item in phase_costs_prev 
+                 if item['phase'] == phase_name), 
+                Decimal('0.00')
+            )
+            
+            data.append({
+                'phase': phase_name,
+                'actual_cost': float(actual_cost),
+                'prev_cost': float(prev_cost),
+                'percentage': float((actual_cost / total_actual) * 100) if total_actual > 0 else 0
+            })
+        
+        response_data = {
+            'success': True,
+            'data': data,
+            'total_actual': float(total_actual),
+            'total_prev': float(sum(item['total_prev'] for item in phase_costs_prev)),
+        }
+        
+        return JsonResponse(response_data)
+        
+    except Prevision.DoesNotExist:
+        return JsonResponse({
+            'success': False,
+            'error': 'Aucune prévision trouvée pour ce projet'
+        }, status=404)
