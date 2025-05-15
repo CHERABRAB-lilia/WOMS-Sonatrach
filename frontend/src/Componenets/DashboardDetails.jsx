@@ -368,7 +368,7 @@ const DashboardDetails = () => {
                   {/* Jours */}
                   <div className="col-span-1">
                     <div className="text-sm font-medium text-gray-800">
-                      {phase.planDuration}/{phase.actualDuration}j
+                      {phase.actualDuration}/{phase.planDuration}j
                     </div>
                   </div>
                 </div>
