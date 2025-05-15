@@ -89,8 +89,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.oracle',
         'NAME': 'localhost:1521/xe',
-        'USER' :'C##assoum',
-        'PASSWORD' : 'assouma1609',
+        'USER' :'C##HELL',
+        'PASSWORD' : 'hell',
     }
 }
 
