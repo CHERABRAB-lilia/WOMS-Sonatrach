@@ -14,7 +14,7 @@ export default function Notifications() {
 
   const fetchNotifications = async () => {
     try {
-      const userId = localStorage.getItem('userId');
+      const userId = localStorage.getItem('userId');   
       if (!userId) {
         throw new Error('User ID not found in localStorage');
       }
