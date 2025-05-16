@@ -15,6 +15,9 @@ import {
   CartesianGrid,
   Tooltip,
   LabelList,
+  BarChart ,
+  Bar,
+  Legend,
 } from "recharts";
 
 const DashboardDetails = () => {
@@ -709,6 +712,104 @@ useEffect(() => {
             </div>
           </>
         )}
+      </div>
+      
+      {/* Nouvelle section de suivi de profondeur */}
+      <div className="bg-white rounded-xl shadow-md border border-gray-100 p-6 hover:shadow-lg transition-shadow duration-300">
+        <h3 className="text-lg font-semibold text-gray-800 mb-6 flex items-center">
+          <svg xmlns="http://www.w3.org/2000/svg" 
+              className="h-5 w-5 mr-2 text-orange-500" 
+              viewBox="0 0 24 24" 
+              fill="none" 
+              stroke="currentColor" 
+              strokeWidth="2">
+            <path strokeLinecap="round" 
+                  strokeLinejoin="round" 
+                  d="M3 7l3-3 3 3M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7l-3-3-3 3M13 4v16m0 0l3-3m-3 3l-3-3"/>
+          </svg>
+          Suivi de profondeur par phase
+        </h3>
+        <div className="h-96">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              layout="vertical"
+              data={project.phases.map(phase => ({
+                name: phase.name,
+                planned: phase.plannedDepth,
+                actual: phase.actualDepth
+              }))}
+              margin={{ left: 120, right: 20 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke="#EEE" />
+              <XAxis 
+                type="number" 
+                stroke="#9CA3AF"
+                tickFormatter={(value) => `${value}m`}
+              />
+              <YAxis 
+                type="category" 
+                dataKey="name" 
+                stroke="#9CA3AF"
+                tick={{ fontSize: 12 }}
+              />
+              <Tooltip
+                formatter={(value, name) => [
+                  `${value}m`, 
+                  name === 'planned' ? 'Prévu' : 'Réel'
+                ]}
+                contentStyle={{ 
+                  borderRadius: '8px', 
+                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)'
+                }}
+              />
+              <Bar 
+                dataKey="planned" 
+                fill="#E5E7EB" 
+                radius={[0, 4, 4, 0]}
+                name="Prévu"
+              />
+              <Bar 
+                dataKey="actual" 
+                radius={[0, 4, 4, 0]}
+                name="Réel"
+              >
+                {project.phases.map((phase, index) => {
+                  const { actualDepth, plannedDepth } = phase;
+                  let color;
+                  
+                  if (actualDepth <= plannedDepth) {
+                    color = '#10B981';
+                  } else {
+                    const depassement = ((actualDepth - plannedDepth) / plannedDepth) * 100;
+                    color = depassement > 5 ? '#EF4444' : '#F59E0B';
+                  }
+
+                  return <Cell key={index} fill={color} />;
+                })}
+              </Bar>
+              <Legend 
+                wrapperStyle={{ paddingTop: 20 }}
+                formatter={(value) => (
+                  <span className="text-sm text-gray-600">{value}</span>
+                )}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        <div className="mt-4 flex justify-center gap-4">
+          <div className="flex items-center">
+            <div className="w-3 h-3 bg-green-500 rounded mr-2"></div>
+            <span className="text-xs text-gray-600">Profondeur atteinte</span>
+          </div>
+          <div className="flex items-center">
+            <div className="w-3 h-3 bg-orange-500 rounded mr-2"></div>
+            <span className="text-xs text-gray-600">Dépassement ≤5%</span>
+          </div>
+          <div className="flex items-center">
+            <div className="w-3 h-3 bg-red-500 rounded mr-2"></div>
+            <span className="text-xs text-gray-600">Dépassement >5%</span>
+          </div>
+        </div>
       </div>
     </div>
   );
