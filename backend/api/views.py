@@ -13,11 +13,13 @@ import logging
 from django.db.models import Sum
 from django.db.models.functions import TruncDay
 import json
-from .models import Rapport, Utilisateur
+from .models import Profondeur, Rapport, Utilisateur
 import pandas as pd
 import openpyxl
 from decimal import Decimal
-
+from django.core.mail import send_mail
+from django.conf import settings
+import json
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.models import User
 import logging
@@ -91,6 +93,33 @@ def add_user(request):
             )
             user.set_password(password)  # Hash the password
             user.save()
+
+
+# Envoi de l'email
+            subject = "Identifiants d'accès à votre espace Sonatrach"
+            message = f"""
+            Bonjour {prenom} {nom},
+            
+            Votre compte a été créé avec succès sur la plateforme interne de Sonatrach.
+            
+            Voici vos identifiants de connexion:
+            🟠 Adresse email : {email}
+            🟠 Mot de passe: {password}
+            
+            Pour des raisons de sécurité, nous vous invitons à modifier votre mot de passe dès votre première connexion.
+            En cas de besoin, veuillez contacter notre support technique.
+
+            Cordialement,
+            L'équipe Technique de Sonatrach
+            """
+            
+            send_mail(
+                subject,
+                message,
+                settings.DEFAULT_FROM_EMAIL,
+                [email],
+                fail_silently=False,
+            )
 
             return JsonResponse({
                 "message": "Utilisateur créé avec succès",
@@ -563,6 +592,26 @@ def import_excel(request):
         except Operation.DoesNotExist:
             rapport.save()  # Sauvegarder même si l'opération n'existe pas
 
+
+            
+
+        phase_rapport=rapport.phase
+        phase_search = phase_rapport.strip()
+        phase_search = phase_rapport.strip()
+        profondeur_obj = Profondeur.objects.filter(
+            projet_id=projet_id, 
+            phase__iexact=phase_search).first()
+        print(f"Recherche profondeur avec projet_id={projet_id} (type {type(projet_id)}) et phase='{phase_search}'")
+
+        if profondeur_obj:
+            if rapport.profondeur is not None:
+             if profondeur_obj.profondeur_reelle is None:
+              profondeur_obj.profondeur_reelle = 0.0
+        # Cette ligne doit être indentée au même niveau que le if précédent
+            profondeur_obj.profondeur_reelle += rapport.profondeur
+            profondeur_obj.save()
+
+            
         return JsonResponse({
             "status": "success",
             "rapport_id": rapport.id,
@@ -727,7 +776,6 @@ def get_ingenieurs(request):
     return JsonResponse(data, safe=False)    
 
 
-#creer le projet
 @csrf_exempt
 def creer_projet_avec_prevision(request):
     if request.method == 'POST':
@@ -765,18 +813,18 @@ def creer_projet_avec_prevision(request):
                 affected_user_id=request.POST.get('affected_user'),
             )
             print(f"Projet créé - ID: {projet.id}")
+
             # 3. Lecture du fichier Excel et stockage en binaire
             print("\n[3/5] Lecture et stockage du fichier Excel...")
             fichier_excel = request.FILES['fichier_excel']
-            fichier_contenu = fichier_excel.read()  # Lire le contenu binaire
+            fichier_contenu = fichier_excel.read()
             
-            # Création de la prévision avec le fichier binaire
             prevision = Prevision.objects.create(
                 projet=projet,
                 fichier_excel=fichier_contenu,
             )
+
             print("\n[4/5] Traitement du fichier Excel...")
-            # Utiliser BytesIO pour lire le contenu binaire sans fichier temporaire
             excel_bytes = io.BytesIO(fichier_contenu)
             df = pd.read_excel(excel_bytes)
             print("Colonnes détectées:", df.columns.tolist())
@@ -789,25 +837,39 @@ def creer_projet_avec_prevision(request):
                 return JsonResponse({'error': f'Colonnes manquantes: {", ".join(missing_columns)}'}, status=400)
 
             operations = []
+            profondeurs = []
             current_phase = None
             print("\nDétail du traitement ligne par ligne:")
             
             for index, row in df.iterrows():
                 line_debug = f"Ligne {index + 2} - "
                 
-                # Gestion de la phase (cellules fusionnées)
+                # Gestion de la phase
                 if pd.notna(row['Phase']):
                     current_phase = row['Phase']
                     line_debug += f"Phase: '{current_phase}' | "
                 else:
                     line_debug += f"Phase: (vide, on garde '{current_phase}') | "
                 
-                # Vérification des données obligatoires
+                # Extraction profondeur si colonne existe
+                if 'depth' in df.columns and pd.notna(row.get('depth')) and current_phase:
+                    try:
+                        profondeurs.append(
+                            Profondeur(
+                                projet=projet,
+                                phase=current_phase,
+                                profondeur_prevue=float(row['depth'])
+                            )
+                        )
+                        line_debug += f"Depth: {row['depth']} | "
+                    except (ValueError, TypeError):
+                        print(line_debug + "ERREUR: Conversion profondeur échouée")
+
+                # Traitement des opérations
                 if pd.isna(row['Event/activity']):
                     print(line_debug + "IGNORÉ - 'Event/activity' manquant")
                     continue
                     
-                # Vérification spécifique pour le coût NaN
                 if pd.isna(row['Cost']):
                     print(line_debug + "IGNORÉ - 'Cost' est NaN")
                     continue
@@ -819,29 +881,31 @@ def creer_projet_avec_prevision(request):
                     print(line_debug + f"IGNORÉ - Données numériques invalides (Cost: {row['Cost']}, Days: {row['Days']})")
                     continue
                 
-                # Création de l'opération
-                operation = Operation(
-                    prevision=prevision,
-                    nom_operation=str(row['Event/activity']),
-                    phase=current_phase if current_phase else '',
-                    cout_operation_prev=cout,
-                    temps_operation_prev=jours
+                operations.append(
+                    Operation(
+                        prevision=prevision,
+                        nom_operation=str(row['Event/activity']),
+                        phase=current_phase if current_phase else '',
+                        cout_operation_prev=cout,
+                        temps_operation_prev=jours
+                    )
                 )
-                operations.append(operation)
                 
-                line_debug += f"Opération: '{operation.nom_operation}' | Cout: {cout} | Jours: {jours}"
-                print(line_debug)
+                print(line_debug + f"Opération: '{row['Event/activity']}'")
 
-            # 5. Sauvegarde des opérations
-            print(f"\n[5/5] Sauvegarde des {len(operations)} opérations...")
+            # 5. Sauvegarde des données
+            print(f"\n[5/5] Sauvegarde des données...")
             Operation.objects.bulk_create(operations)
+            if profondeurs:
+                Profondeur.objects.bulk_create(profondeurs)
             
             print("\n=== TRAITEMENT RÉUSSI ===")
             return JsonResponse({
                 'message': 'Projet créé avec succès',
                 'projet_id': projet.id,
                 'operations_crees': len(operations),
-                'lignes_ignorees': len(df) - len(operations)  # Ajout du nombre de lignes ignorées
+                'profondeurs_crees': len(profondeurs),
+                'lignes_ignorees': len(df) - len(operations)
             }, status=201)
 
         except Exception as e:
@@ -1145,6 +1209,121 @@ def apercu_rapport(request, rapport_id):
         return Response({"error": "Rapport non trouvé"}, status=status.HTTP_404_NOT_FOUND)
 
 
+@csrf_exempt
+def change_password(request):
+    if request.method != 'POST':
+        return JsonResponse({"status": "error", "message": "Méthode non autorisée"}, status=405)
+    
+    try:
+        data = json.loads(request.body)
+        user_id = data.get('user_id')
+        current_password = data.get('current_password')
+        new_password = data.get('new_password')
+        
+        # Vérifier que tous les champs requis sont présents
+        if not user_id or not current_password or not new_password:
+            return JsonResponse({
+                "status": "error", 
+                "message": "Tous les champs sont obligatoires"
+            }, status=400)
+        
+        # Récupérer l'utilisateur
+        try:
+            user = Utilisateur.objects.get(id=user_id)
+        except Utilisateur.DoesNotExist:
+            return JsonResponse({
+                "status": "error", 
+                "message": "Utilisateur non trouvé"
+            }, status=404)
+        
+        # Vérifier le mot de passe actuel
+        if not user.check_password(current_password):
+            return JsonResponse({
+                "status": "error", 
+                "message": "Mot de passe actuel incorrect"
+            }, status=400)
+        
+        # Mettre à jour le mot de passe
+        user.set_password(new_password)
+        user.save()
+        
+        return JsonResponse({
+            "status": "success",
+            "message": "Mot de passe modifié avec succès"
+        })
+        
+    except json.JSONDecodeError:
+        return JsonResponse({
+            "status": "error", 
+            "message": "Données JSON invalides"
+        }, status=400)
+    except Exception as e:
+        return JsonResponse({
+            "status": "error",
+            "message": f"Une erreur est survenue: {str(e)}"
+        }, status=500)
+
+
+@csrf_exempt
+def get_user(request, user_id):
+    if request.method == 'GET':
+        try:
+            user = Utilisateur.objects.get(id=user_id)
+            return JsonResponse({
+                "id": user.id,
+                "first_name": user.prenom,
+                "last_name": user.nom,
+                "email": user.email,
+                "username": user.email.split('@')[0],  # Utiliser la partie avant @ comme nom d'utilisateur
+                "role": user.role,
+                "profile_image": None  # Vous pouvez ajouter cette fonctionnalité plus tard
+            })
+        except Utilisateur.DoesNotExist:
+            return JsonResponse({"error": "Utilisateur non trouvé"}, status=404)
+    
+    return JsonResponse({"error": "Méthode non autorisée"}, status=405)
+
+
+@csrf_exempt
+def update_user(request, user_id):
+    if request.method == 'PUT':
+        try:
+            data = json.loads(request.body)
+            user = Utilisateur.objects.get(id=user_id)
+            
+            # Update user fields if they exist in the request data
+            if 'nom' in data:
+                user.nom = data['nom']
+            if 'prenom' in data:
+                user.prenom = data['prenom']
+            if 'email' in data:
+                # Check if email already exists for another user
+                if Utilisateur.objects.filter(email=data['email']).exclude(id=user_id).exists():
+                    return JsonResponse({"error": "L'email existe déjà"}, status=400)
+                user.email = data['email']
+            if 'role' in data:
+                user.role = data['role']
+            
+            user.save()
+            
+            return JsonResponse({
+                "message": "Utilisateur mis à jour avec succès",
+                "user": {
+                    "id": user.id,
+                    "nom": user.nom,
+                    "prenom": user.prenom,
+                    "email": user.email,
+                    "role": user.role
+                }
+            })
+        except Utilisateur.DoesNotExist:
+            return JsonResponse({"error": "Utilisateur non trouvé"}, status=404)
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "Données JSON invalides"}, status=400)
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
+    
+    return JsonResponse({"error": "Méthode non autorisée"}, status=405)
 
 @csrf_exempt
 def calculer_progression_projet(projet_id):
