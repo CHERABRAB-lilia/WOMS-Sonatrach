@@ -177,11 +177,7 @@ useEffect(() => {
   const getPhaseColor = (number) =>
     orangePalette[(number - 1) % orangePalette.length];
 
-  const pieData = project?.phases?.map((phase) => ({
-    name: phase.name,
-    value: phase.cost,
-    color: getPhaseColor(phase.number),
-  }));
+
 
   // const totalCost = pieData?.reduce((acc, curr) => acc + curr.value, 0) ?? 0;
 
@@ -200,6 +196,7 @@ useEffect(() => {
 
   const dailyData = project ? simulateDailyData(selectedMonth) : [];
 
+  const filteredData = phaseData.filter((phase) => phase.value  > 0);
   if (loading || !project) {
   return (
     <div className="flex items-center justify-center min-h-screen bg-gray-50">
@@ -374,7 +371,7 @@ useEffect(() => {
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
-                      data={phaseData}
+                      data={filteredData}
                       cx="50%"
                       cy="50%"
                       innerRadius={70}

@@ -12,27 +12,29 @@ import SideBar from "./Componenets/SideBar";
 import NavBar from "./Componenets/NavBar";
 import User from "./Pages/Users";
 import Profile from "./Pages/Profile"; // Importez le composant Profile
-import DashboardDetails from './Componenets/DashboardDetails';
-import DashboardDetailsPage from './Pages/DashboardDetails';
-import NotificationsPage from './Pages/Notifications';
-
-
+import DashboardDetails from "./Componenets/DashboardDetails";
+import DashboardDetailsPage from "./Pages/DashboardDetails";
+import NotificationsPage from "./Pages/Notifications";
+import PrivateRoute from "./Componenets/PrivateRoute";
 
 function App() {
   return (
     <Router>
       <Routes>
         <Route path="/" element={<Connexion />} />
-        <Route path="/adduser" element={<User />} />
-        <Route path="/projet_1" element={<Projets_1 />} />
-        <Route path="/projet_2" element={<Projets_2 />} />
-        <Route path="/rapport/:nomProjet" element={<Rapports />} />
-        <Route path="/prevision/:projetId" element={<PrevisionPage />} />
-        <Route path="/SideBar" element={<SideBar />} />
-        <Route path="/projet/:id" element={<DashboardDetailsPage />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/notifications" element={<NotificationsPage />} />
-        <Route path="/profile" element={<Profile />} /> {/* Ajout de la route pour Profile */}
+        <Route element={<PrivateRoute />}>
+          <Route path="/adduser" element={<User />} />
+          <Route path="/projet_1" element={<Projets_1 />} />
+          <Route path="/projet_2" element={<Projets_2 />} />
+          <Route path="/rapport/:nomProjet" element={<Rapports />} />
+          <Route path="/prevision/:projetId" element={<PrevisionPage />} />
+          <Route path="/SideBar" element={<SideBar />} />
+          <Route path="/projet/:id" element={<DashboardDetailsPage />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/profile" element={<Profile />} />{" "}
+          {/* Ajout de la route pour Profile */}
+        </Route>
       </Routes>
     </Router>
   );
