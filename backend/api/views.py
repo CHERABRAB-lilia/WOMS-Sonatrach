@@ -1302,7 +1302,14 @@ def get_progression_totale(request, projet_id):
         return Response({"projet_id": projet_id, "progression_totale": progression_totale})
     except ProjetForage.DoesNotExist:
         return Response({"error": "Projet non trouvé"}, status=404)
-@api_view(['GET'])
+
+
+
+from collections import defaultdict
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+@api_view(['GET']) 
 def get_project_details(request, projet_id):
     try:
         projet = ProjetForage.objects.get(id=projet_id)
@@ -1311,7 +1318,6 @@ def get_project_details(request, projet_id):
 
         progression_totale, progression_par_phase = calculer_progression_projet(projet_id)
 
-        # Fonction de normalisation des phases (exactement la même que dans calculer_progression_projet)
         def normaliser_phase(phase):
             phase = phase.strip()
             if phase.endswith("''"):
@@ -1324,17 +1330,14 @@ def get_project_details(request, projet_id):
                 phase = phase + '"'
             return phase
 
-        # Créer un dictionnaire pour normaliser les phases dans les opérations
         operations_par_phase = defaultdict(list)
         for op in operations:
-            phase_normalisee = normaliser_phase(op.phase)  # Normalise la phase de l'opération
+            phase_normalisee = normaliser_phase(op.phase)
             operations_par_phase[phase_normalisee].append(op)
 
-        # Phases en format BDD et leurs équivalents normalisés
         phases_fixes_bdd = ['26\'\'', '16\'\'', '12.25', '8.5']
         phases_normalisees = [normaliser_phase(phase) for phase in phases_fixes_bdd]
         
-        # Conversion des noms de phases pour l'affichage frontend
         phase_display_names = {
             '26"': 'Phase 26"', 
             '16"': 'Phase 16"', 
@@ -1342,37 +1345,52 @@ def get_project_details(request, projet_id):
             '8.5"': 'Phase 8" 1/2'
         }
 
-        phases_data = []
-        for idx, (phase_bdd, phase_normalisee) in enumerate(zip(phases_fixes_bdd, phases_normalisees)):
-            # Utiliser la phase normalisée pour accéder aux opérations
-            ops = operations_par_phase.get(phase_normalisee, [])
-            
-            # Vérifier les attributs disponibles pour le modèle Operation
-            # Selon l'erreur, COUT_OPERATION_ACTUAL n'existe pas. Utiliser cout_operation si disponible
-            try:
-                montant_actual = sum(op.cout_operation_actual for op in ops if hasattr(op, 'cout_operation_actual') and op.cout_operation_actual is not None)
-            except AttributeError:
-                # Si cout_operation n'existe pas non plus, utiliser un attribut de coût alternatif ou définir à 0
-                montant_actual = 0
+        def determine_status(actual, plan):
+            if plan <= 0:
+                return "normal"
+            ratio = actual / plan
+            if ratio <= 1:
+                return "normal"
+            elif ratio <= 1.2:
+                return "warning"
+            else:
+                return "danger"
 
-            # Obtenir la progression à partir de la phase normalisée et la convertir pour qu'elle soit sur 100%
-            # Puisque vous avez 4 phases, chacune représentant 25% du total, nous multiplions par 4 pour avoir chaque phase sur 100%
+        phases_data = []
+        for idx, phase_normalisee in enumerate(phases_normalisees):
+            ops = operations_par_phase.get(phase_normalisee, [])
+
+            # Coûts planifiés = somme des cout_operation_prev
+            montant_plan = sum(op.cout_operation_prev or 0 for op in ops)
+            # Coûts actuels = somme des cout_operation_actual
+            montant_actual = sum(op.cout_operation_actual or 0 for op in ops)
+
+            # Durées planifiées = somme des temps_operation_prev
+            duree_plan = sum(op.temps_operation_prev or 0 for op in ops)
+            # Durées actuelles = somme des temps_operation_actual
+            duree_actual = sum(op.temps_operation_actual or 0 for op in ops)
+
+            cost_status = determine_status(montant_actual, montant_plan)
+            delay_status = determine_status(duree_actual, duree_plan)
+
             progress_raw = progression_par_phase.get(phase_normalisee, 0.0)
-            # Convertir la progression pour qu'elle soit sur 100% au lieu de 25%
             progress_on_100 = progress_raw * 4 if progress_raw > 0 else 0.0
-            
-            # Limiter à 100% maximum
             progress_on_100 = min(progress_on_100, 100.0)
-            
+
             phases_data.append({
                 "name": phase_display_names.get(phase_normalisee, f"Phase {phase_normalisee}"),
                 "number": idx + 1,
                 "montant": f"{montant_actual} DA",
-                "progress": progress_on_100,  # Progression sur 100% pour chaque phase
-                "cost": float(montant_actual)
+                "progress": progress_on_100,
+                "cost": float(montant_actual),
+                "planCost": float(montant_plan),
+                "actualCost": float(montant_actual),
+                "planDuration": duree_plan,
+                "actualDuration": duree_actual,
+                "costStatus": cost_status,
+                "delayStatus": delay_status
             })
 
-        # Données historiques des coûts (simulation)
         cost_history = [
             {"month": m, "cost": float(i * 5000)} for i, m in enumerate([
                 "Jan", "Fév", "Mar", "Avr", "Mai", "Juin",
@@ -1393,9 +1411,9 @@ def get_project_details(request, projet_id):
     except ProjetForage.DoesNotExist:
         return Response({"error": "Projet non trouvé"}, status=404)
     except Exception as e:
-        # Ajouter une gestion d'erreur générique pour éviter les erreurs 500
         print(f"Erreur dans get_project_details: {str(e)}")
         return Response({"error": f"Une erreur est survenue: {str(e)}"}, status=500)
+
 def get_daily_costs(request):
     # Récupérer le paramètre de période (mois-année) depuis la requête
     period = request.GET.get('period', None)

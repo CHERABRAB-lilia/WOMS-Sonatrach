@@ -211,6 +211,71 @@ useEffect(() => {
   );
 }
 
+  const getProgressColorClass = (status) => {
+    switch (status) {
+      case "normal": return "bg-green-500";
+      case "warning": return "bg-yellow-500";
+      case "danger": return "bg-red-500";
+      default: return "bg-gray-300";
+    }
+  };
+
+  // Fonction pour déterminer la position et la couleur de l'indicateur de progression
+  // FIXED: Moved function outside of getStatusBadge to make it accessible in the component scope
+  const getProgressIndicator = (actual, planned, type) => {
+  let position;
+  let color;
+
+  // Cas non commencé
+  if (actual === 0) {
+    color = "#E5E7EB"; // Gris
+    position = 0;      // Position initiale
+    return { position, color };
+  }
+
+  if (type === "délai") {
+    const delay = actual - planned;
+
+    if (delay <= 0) {
+      // Cas 1 : délai normal
+      color = "#28a745"; // Vert
+      position = 25;
+    } else if (delay === 1 || delay === 2) {
+      // Cas 2 : dépassement de 1 ou 2 jours
+      color = "#ffc107"; // Orange
+      position = 50;
+    } else {
+      // Cas 3 : dépassement important
+      color = "#dc3545"; // Rouge
+      position = 85;
+    }
+
+  } else if (type === "coût") {
+    const ratio = actual / planned;
+
+    if (ratio <= 1) {
+      // Cas 1 : coût normal
+      color = "#28a745"; // Vert
+      position = 25;
+    } else if (ratio <= 1.1) {
+      // Cas 2 : dépassement ≤ 10%
+      color = "#ffc107"; // Orange
+      position = 50;
+    } else {
+      // Cas 3 : dépassement > 10%
+      color = "#dc3545"; // Rouge
+      position = 85;
+    }
+
+  } else {
+    // Type inconnu
+    color = "#6c757d";
+    position = 0;
+  }
+
+  return { position, color };
+};
+
 
   const getStatusBadge = (status) => {
     const statusClasses = {
@@ -417,19 +482,116 @@ useEffect(() => {
           )}
         </div>
 
-        {/* Graphique évolution quotidienne */}
-        <div className="bg-white rounded-xl shadow-md border border-gray-100 p-6 hover:shadow-lg transition-shadow duration-300">
-          <div className="flex justify-between items-center mb-6">
-      
-                      <img
-            src={Color}
-            alt=""
-            className="w-full h-full cursor-pointer"
-          />
+       {/* Composant Évolution des phases (Coût et Délai) */}
+        <div className="bg-white rounded-xl shadow-md border border-gray-100 p-4 hover:shadow-lg transition-shadow duration-300">
+          <h3 className="text-lg font-semibold text-gray-800 mb-6 flex items-center">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-orange-500" viewBox="0 0 20 20" fill="currentColor">
+              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+            </svg>
+            Évolution des phases (Coût et Délai)
+          </h3>
+          
+        {/* En-têtes des colonnes */}
+        <div className="grid grid-cols-[1fr_1fr_1fr_1fr_1fr] mb-4 px-1">
+          <div className="text-xs font-medium text-gray-500">Phases</div>
+          <div className="text-xs font-medium text-gray-500">Écart de coût</div>
+          <div className="text-xs font-medium text-gray-500">Coûts</div>
+          <div className="text-xs font-medium text-gray-500">Écart de délai</div>
+          <div className="text-xs font-medium text-gray-500">Délai</div>
         </div>
-         </div>
-      </div>
 
+          
+          {/* Liste des phases */}
+          <div className="space-y-3  ">
+            {project.phases.map((phase, index) => {
+              const costIndicator = getProgressIndicator(phase.actualCost, phase.planCost, 'coût');
+              const delayIndicator = getProgressIndicator(phase.actualDuration, phase.planDuration, 'délai');
+              
+              return (
+                <div key={index} className="grid grid-cols-5 gap-4 items-center bg-gray-50 rounded-lg p-3">
+                  {/* Nom de la phase */}
+                  <div className="col-span-1">
+                    <div className="flex items-center">
+                      <div 
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm font-bold mr-2" 
+                        style={{ backgroundColor: getPhaseColor(phase.number) }}
+                      >
+                        {phase.number}
+                      </div>
+                      <span className="text-sm font-medium text-gray-800">{phase.name}</span>
+                    </div>
+                  </div>
+              {/* Coût avec indicateur visuel */}
+              <div className="col-span-1">
+                  <div  className="text-sm font-medium mb-1"
+                       style={{ color: costIndicator.color }}>
+                    {phase.actualCost==0
+                      ?''
+                      :
+                    phase.actualCost > phase.planCost 
+                      ? `+${(phase.actualCost - phase.planCost).toLocaleString()} DA`
+                      : phase.actualCost < phase.planCost 
+                      ? `-${(phase.planCost - phase.actualCost).toLocaleString()} DA`
+                      : "0 DA"}
+                  </div>
+                  <div className="h-2 bg-gray-200 rounded-full w-full relative">
+                    <div 
+                      className="h-full rounded-full absolute" 
+                      style={{ 
+                        backgroundColor: costIndicator.color,
+                        width: '30%',
+                        left: `${costIndicator.position - 15}%`
+                      }}
+                    ></div>
+                  </div>
+                </div>
+                    {/* Couts */}
+                  <div className="col-span-1">
+                    <div className="text-sm font-medium text-gray-800">
+                      {phase.planCost.toLocaleString()} DA
+                    </div>
+                  </div>
+                  
+                  {/* Délai avec indicateur visuel */}
+                  <div className="col-span-1">
+                    <div   className="text-sm font-medium mb-1"
+                       style={{ color: delayIndicator.color }}>
+                      {
+                       phase.actualDuration==0
+                        ?''
+                       :phase.actualDuration > phase.planDuration 
+                        ? `+${phase.actualDuration - phase.planDuration}j` 
+                        : phase.actualDuration < phase.planDuration 
+                        ? `-${phase.planDuration - phase.actualDuration}j`
+                        : "0j"}
+                    </div>
+                    <div className="h-2 bg-gray-200 rounded-full w-full relative">
+                      <div 
+                        className="h-full rounded-full absolute" 
+                        style={{ 
+                          backgroundColor: delayIndicator.color,
+                          width: '30%',
+                          left: `${delayIndicator.position - 15}%`
+                        }}
+                      ></div>
+                    </div>
+                  </div>
+                  
+                  {/* Jours */}
+                  <div className="col-span-1">
+                    <div className="text-sm font-medium text-gray-800">
+                      {phase.actualDuration}/{phase.planDuration}j
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+
+      </div>
+      {/* les couleurs */}
       {/* Graphique évolution quotidienne */}
 
       <div className="bg-white rounded-xl shadow-md border border-gray-100 p-6 hover:shadow-lg transition-shadow duration-300">
@@ -441,7 +603,7 @@ useEffect(() => {
               viewBox="0 0 20 20"
               fill="currentColor"
             >
-              <path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zM8 7a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zM14 4a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z" />
+              <path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1-1H3a1 1 0 01-1-1v-5zM8 7a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zM14 4a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z" />
             </svg>
             Évolution quotidienne des coûts
           </h3>
