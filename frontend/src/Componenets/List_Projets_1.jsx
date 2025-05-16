@@ -177,7 +177,7 @@ export default function ListProjets1() {
         {/* Header row */}
         <div className="grid grid-cols-8 bg-[#F9F9F9] text-gray-700 font-medium px-4 py-3 border-b border-gray-200">
          
-          <div className="px-2">Nom </div>
+            <div className="px-2">Nom </div>
           <div className="px-2">Lieu</div>
           <div className="px-2">Puit</div>
           <div className="px-2">Date Début</div>
