@@ -54,6 +54,8 @@ class ProjetForage(models.Model):
         related_name='projets_assignés'
     )
 
+    type_puit = models.CharField(max_length=100)
+
 
 
 # when we create the project and import the prevision it will be stocked here
@@ -84,7 +86,7 @@ class Profondeur(models.Model):
 class Rapport(models.Model):
     utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, limit_choices_to={'role': 'ingenieur'})
     forage_projet = models.ForeignKey(ProjetForage, on_delete=models.CASCADE) # related to one project
-    date_creation = models.DateField(auto_now_add=True)
+    date_creation = models.DateField()
     phase = models.CharField(max_length=1000)
     operation = models.CharField(max_length=1000)
     profondeur = models.FloatField(null=True, blank=True) #to allow null 

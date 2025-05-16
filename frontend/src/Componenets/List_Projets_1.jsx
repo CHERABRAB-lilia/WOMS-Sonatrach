@@ -32,44 +32,43 @@ export default function ListProjets1() {
 
   console.log("heeeeeeeeeeeeeeel", userData.id);
   // useEffect must be inside the component
-  useEffect(() => {
-    // Better error handling
-    const fetchProjets = async () => {
-      try {
-        const userId = localStorage.getItem("userId");
-        if (!userId) {
-          throw new Error("User ID not found in localStorage");
-        }
 
-        const response = await axios.get("http://127.0.0.1:8000/api/projets/", {
-          params: {
-            current_user_id: userId,
-          },
-        });
-
-        if (response.data && Array.isArray(response.data)) {
-          setProjets(response.data);
-        } else {
-          throw new Error("Invalid response format");
-        }
-      } catch (err) {
-        console.error("Error fetching projects:", {
-          message: err.message,
-          response: err.response?.data,
-        });
-        setError(err.response?.data?.error || err.message);
-      } finally {
-        setLoading(false);
+  const fetchProjets = async () => {
+    try {
+      const userId = localStorage.getItem("userId");
+      if (!userId) {
+        throw new Error("User ID not found in localStorage");
       }
-    };
 
+      const response = await axios.get("http://127.0.0.1:8000/api/projets/", {
+        params: {
+          current_user_id: userId,
+        },
+      });
+
+      if (response.data && Array.isArray(response.data)) {
+        setProjets(response.data);
+      } else {
+        throw new Error("Invalid response format");
+      }
+    } catch (err) {
+      console.error("Error fetching projects:", {
+        message: err.message,
+        response: err.response?.data,
+      });
+      setError(err.response?.data?.error || err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchProjets();
   }, []);
 
   const handleProjetClick = (projet) => {
     navigate(`/rapport/${projet.id}`, { state: { projectId: projet.id } });
   };
-  
 
   const handleClick = (projetId) => {
     navigate(`/prevision/${projetId}`);
@@ -79,34 +78,35 @@ export default function ListProjets1() {
   // Modify the handleStatusChange function
   const handleStatusChange = async (projetId, newStatus) => {
     try {
-    // Récupérer le projet actuel
-    const projetToUpdate = projets.find(p => p.id === projetId);
-    if (!projetToUpdate) {
-      throw new Error("Projet non trouvé");
-    }
+      // Récupérer le projet actuel
+      const projetToUpdate = projets.find((p) => p.id === projetId);
+      if (!projetToUpdate) {
+        throw new Error("Projet non trouvé");
+      }
 
-    // Simplify the update data to only send what's needed
-    const updateData = {
-      status: newStatus  // Keep it lowercase as it's likely what Django expects
-    };
+      // Simplify the update data to only send what's needed
+      const updateData = {
+        status: newStatus, // Keep it lowercase as it's likely what Django expects
+      };
 
-    // Update the endpoint to match your Django URLs
-    const response = await axios.put(`http://127.0.0.1:8000/api/projets/update/${projetId}/`, updateData);
-    
-    if (response.data) {
-      setProjets(prevProjets =>
-        prevProjets.map(projet =>
-          projet.id === projetId 
-            ? { ...projet, status: newStatus }
-            : projet
-        )
+      // Update the endpoint to match your Django URLs
+      const response = await axios.put(
+        `http://127.0.0.1:8000/api/projets/update/${projetId}/`,
+        updateData
       );
+
+      if (response.data) {
+        setProjets((prevProjets) =>
+          prevProjets.map((projet) =>
+            projet.id === projetId ? { ...projet, status: newStatus } : projet
+          )
+        );
+      }
+    } catch (err) {
+      console.error("Erreur détaillée:", err.response?.data || err.message);
+      alert("Échec de la mise à jour du statut. Veuillez réessayer.");
     }
-  } catch (err) {
-    console.error("Erreur détaillée:", err.response?.data || err.message);
-    alert("Échec de la mise à jour du statut. Veuillez réessayer.");
-  }
-};
+  };
 
   const getStatusStyle = (status) => {
     switch (status) {
@@ -123,7 +123,12 @@ export default function ListProjets1() {
 
   return (
     <div className="p-6 bg-white max-w-6xl mx-auto relative">
-      {showPopup && <PopUp1Projet onClose={() => setShowPopup(false)} />}
+      {showPopup && (
+        <PopUp1Projet
+          onClose={() => setShowPopup(false)}
+          onSuccess={fetchProjets}
+        />
+      )}
 
       <div className="mb-4">
         <h1 className="text-2xl font-bold text-gray-800">Projets</h1>
@@ -183,8 +188,7 @@ export default function ListProjets1() {
             <div
               key={projet.id}
               className="grid grid-cols-6 bg-white py-3 shadow-sm border-b border-gray-100 cursor-pointer hover:bg-gray-50"
-             onClick={() => handleProjetClick(projet)}
-              
+              onClick={() => handleProjetClick(projet)}
             >
               <div className="px-10">{projet.nom}</div>
               <div className="px-10">{projet.lieu}</div>

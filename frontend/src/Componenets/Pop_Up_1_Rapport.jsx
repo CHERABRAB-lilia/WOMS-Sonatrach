@@ -5,8 +5,10 @@ import excelIcon from "../Images/Excel.svg";
 import Pop_Up_2_Rapport from "./Pop_Up_2_Rapport";
 import axios from "axios";
 import { useParams } from "react-router-dom"; // Import useParams to get project ID from URL
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
 
-export default function Pop_Up_1_Rapport({ onClose }) {
+export default function Pop_Up_1_Rapport({ onClose, onSuccess }) {
   const [fileName, setFileName] = useState("");
   const [problem, setProblem] = useState("");
   const [solution, setSolution] = useState("");
@@ -17,7 +19,10 @@ export default function Pop_Up_1_Rapport({ onClose }) {
   const fileInputRef = useRef(null);
   const location = useLocation();
   const projectId = location.state?.projectId;
-
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const today = new Date();
+    return today.toISOString().split("T")[0]; // Format 'YYYY-MM-DD'
+  });
   // Get the current user and project
   useEffect(() => {
     // Get user data from localStorage
@@ -72,6 +77,7 @@ export default function Pop_Up_1_Rapport({ onClose }) {
       formData.append("projet_id", currentProject.id);
       formData.append("probleme", problem);
       formData.append("solution", solution);
+      formData.append("date_creation", selectedDate);
 
       const response = await axios.post(
         "http://localhost:8000/api/import-excel/",
@@ -86,6 +92,7 @@ export default function Pop_Up_1_Rapport({ onClose }) {
       if (response.data.status === "success") {
         console.log("Rapport created successfully:", response.data);
         setShowSuccessPopup(true);
+        onSuccess();
       } else {
         setImportStatus("Erreur lors de l'importation des données.");
       }
@@ -138,7 +145,18 @@ export default function Pop_Up_1_Rapport({ onClose }) {
             {importStatus && (
               <div className="text-red-500 text-sm mb-4">{importStatus}</div>
             )}
-
+            {/* Inputs date */}
+            <div>
+              <label className="block text-sm text-gray-700 font-semibold mb-1">
+                Date du rapport
+              </label>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="w-full px-4 py-2 mb-4 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
+              />
+            </div>
             {/* Inputs Problème et Solution */}
             <div className="space-y-4">
               <div>

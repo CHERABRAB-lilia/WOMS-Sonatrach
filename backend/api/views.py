@@ -554,12 +554,12 @@ def import_excel(request):
         
         # Afficher pour débogage
         print(f"Opération trouvée: '{operation_value}'")
-        
+        date_creation_str = request.POST.get('date_creation')
         # Création de l'objet Rapport avec fichier binaire
         rapport = Rapport(
             utilisateur_id=user_id,
             forage_projet_id=projet_id,
-            date_creation=timezone.now().date(),
+            date_creation = datetime.datetime.strptime(date_creation_str, "%Y-%m-%d").date(),
             phase="",
             operation=operation_value,
             profondeur=profondeur,
@@ -791,6 +791,7 @@ def creer_projet_avec_prevision(request):
                 'ingenieur_id': request.POST.get('ingenieur_id'),
                 'date_projet': request.POST.get('date_projet'),
                 'affected_user': request.POST.get('affected_user'),
+                'type_puit' : request.POST.get('nom_puit')
             }
             
             for field, value in required_fields.items():
@@ -811,6 +812,7 @@ def creer_projet_avec_prevision(request):
                 created_by_id=required_fields['ingenieur_id'],
                 date_projet=required_fields['date_projet'],
                 affected_user_id=request.POST.get('affected_user'),
+                type_puit = request.POST.get('type_puit')
             )
             print(f"Projet créé - ID: {projet.id}")
 
