@@ -1496,6 +1496,11 @@ def get_project_details(request, projet_id):
         projet = ProjetForage.objects.get(id=projet_id)
         prevision = projet.prevision
         operations = Operation.objects.filter(prevision=prevision)
+        
+        # Get depths for this project
+        profondeurs = Profondeur.objects.filter(projet=projet)
+        profondeurs_dict = {p.phase: {'prevue': p.profondeur_prevue, 'reelle': p.profondeur_reelle} 
+                           for p in profondeurs}
 
         progression_totale, progression_par_phase = calculer_progression_projet(projet_id)
 
@@ -1540,6 +1545,22 @@ def get_project_details(request, projet_id):
             # Durées actuelles = somme des temps_operation_actual
             duree_actual = sum(op.temps_operation_actual or 0 for op in ops)
 
+            # Get depth information for this phase
+            # First, find the matching key in profondeurs_dict by normalizing phase names
+            profondeur_key = None
+            for key in profondeurs_dict.keys():
+                if normaliser_phase(key) == phase_normalisee:
+                    profondeur_key = key
+                    break
+            
+            # Default values
+            profondeur_prevue = 0
+            profondeur_reelle = None
+            
+            # If we found a matching phase in the profondeurs data
+            if profondeur_key:
+                profondeur_prevue = profondeurs_dict[profondeur_key]['prevue']
+                profondeur_reelle = profondeurs_dict[profondeur_key]['reelle']
     
             progress_raw = progression_par_phase.get(phase_normalisee, 0.0)
             progress_on_100 = progress_raw * 4 if progress_raw > 0 else 0.0
@@ -1555,6 +1576,8 @@ def get_project_details(request, projet_id):
                 "actualCost": float(montant_actual),
                 "planDuration": duree_plan,
                 "actualDuration": duree_actual,
+                "plannedDepth": profondeur_prevue,
+                "actualDepth": profondeur_reelle,
             })
 
         cost_history = [
@@ -1572,8 +1595,7 @@ def get_project_details(request, projet_id):
             "progression_totale": progression_totale,
             "phases": phases_data,
             "costHistory": cost_history,         
-            "date":projet.date_projet
-
+            "date": projet.date_projet
         })
 
     except ProjetForage.DoesNotExist:
@@ -1581,7 +1603,12 @@ def get_project_details(request, projet_id):
     except Exception as e:
         print(f"Erreur dans get_project_details: {str(e)}")
         return Response({"error": f"Une erreur est survenue: {str(e)}"}, status=500)
+    
 
+
+
+
+    
 def get_daily_costs(request):
     # Récupérer le paramètre de période (mois-année) depuis la requête
     period = request.GET.get('period', None)
