@@ -45,10 +45,10 @@ export default function ListUsers() {
   return (
     <div className="p-6 bg-white max-w-6xl mx-auto relative">
       <div className="flex justify-between items-center mb-4">
-      <div className="mb-4">
-        <h1 className="text-2xl font-bold text-gray-800">Utilisateurs</h1>
-        <p className="text-gray-600 mt-1">Voici la liste de vos projets.</p>
-      </div>
+        <div className="mb-4">
+          <h1 className="text-2xl font-bold text-gray-800">Utilisateurs</h1>
+          <p className="text-gray-600 mt-1">Voici la liste de vos projets.</p>
+        </div>
         <button
           className="flex items-center gap-2 w-[200px] bg-[#EC8C34] text-white px-4 py-2 rounded-md hover:bg-orange-600"
           onClick={() => setShowPopup(true)}
@@ -98,7 +98,9 @@ export default function ListUsers() {
               </button>
               <button
                 className={`w-full text-left px-4 py-2 hover:bg-gray-100 ${
-                  selectedRole === "ingenieur" ? "bg-gray-100 font-semibold" : ""
+                  selectedRole === "ingenieur"
+                    ? "bg-gray-100 font-semibold"
+                    : ""
                 }`}
                 onClick={() => {
                   setSelectedRole("ingenieur");
@@ -109,7 +111,9 @@ export default function ListUsers() {
               </button>
               <button
                 className={`w-full text-left px-4 py-2 hover:bg-gray-100 ${
-                  selectedRole === "top manager" ? "bg-gray-100 font-semibold" : ""
+                  selectedRole === "top manager"
+                    ? "bg-gray-100 font-semibold"
+                    : ""
                 }`}
                 onClick={() => {
                   setSelectedRole("top_manager");

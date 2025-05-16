@@ -17,7 +17,9 @@ from .models import Rapport, Utilisateur
 import pandas as pd
 import openpyxl
 from decimal import Decimal
-
+from django.core.mail import send_mail
+from django.conf import settings
+import json
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.models import User
 import logging
@@ -91,6 +93,33 @@ def add_user(request):
             )
             user.set_password(password)  # Hash the password
             user.save()
+
+
+# Envoi de l'email
+            subject = "Identifiants d'accès à votre espace Sonatrach"
+            message = f"""
+            Bonjour {prenom} {nom},
+            
+            Votre compte a été créé avec succès sur la plateforme interne de Sonatrach.
+            
+            Voici vos identifiants de connexion:
+            🟠 Adresse email : {email}
+            🟠 Mot de passe: {password}
+            
+            Pour des raisons de sécurité, nous vous invitons à modifier votre mot de passe dès votre première connexion.
+            En cas de besoin, veuillez contacter notre support technique.
+
+            Cordialement,
+            L'équipe Technique de Sonatrach
+            """
+            
+            send_mail(
+                subject,
+                message,
+                settings.DEFAULT_FROM_EMAIL,
+                [email],
+                fail_silently=False,
+            )
 
             return JsonResponse({
                 "message": "Utilisateur créé avec succès",
@@ -1502,7 +1531,8 @@ def get_project_details(request, projet_id):
             "status": projet.status,
             "progression_totale": progression_totale,
             "phases": phases_data,
-            "costHistory": cost_history
+            "costHistory": cost_history,
+            "date":projet.date_projet,
         })
 
     except ProjetForage.DoesNotExist:
