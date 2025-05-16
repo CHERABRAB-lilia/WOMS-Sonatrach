@@ -72,6 +72,12 @@ class Operation(models.Model):
     cout_operation_actual = models.DecimalField(max_digits=20, decimal_places=4,default=Decimal('0.00'))
     temps_operation_actual = models.IntegerField(default=0)
     
+class Profondeur(models.Model):
+    projet = models.ForeignKey('ProjetForage', on_delete=models.CASCADE, db_column='PROJET_ID')
+    phase = models.CharField(max_length=50, db_column='PHASE')
+    profondeur_prevue = models.FloatField(db_column='PROFONDEUR_PREVUE')
+    profondeur_reelle = models.FloatField(null=True, blank=True, db_column='PROFONDEUR_REELLE')
+
 
 
 
@@ -88,4 +94,3 @@ class Rapport(models.Model):
     probleme = models.TextField(blank=True, null=True) #to allow null 
     solution = models.TextField(blank=True, null=True)
     fichier_excel = models.BinaryField()
-

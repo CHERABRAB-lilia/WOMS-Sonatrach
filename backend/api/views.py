@@ -1345,17 +1345,6 @@ def get_project_details(request, projet_id):
             '8.5"': 'Phase 8" 1/2'
         }
 
-        def determine_status(actual, plan):
-            if plan <= 0:
-                return "normal"
-            ratio = actual / plan
-            if ratio <= 1:
-                return "normal"
-            elif ratio <= 1.2:
-                return "warning"
-            else:
-                return "danger"
-
         phases_data = []
         for idx, phase_normalisee in enumerate(phases_normalisees):
             ops = operations_par_phase.get(phase_normalisee, [])
@@ -1370,9 +1359,7 @@ def get_project_details(request, projet_id):
             # Durées actuelles = somme des temps_operation_actual
             duree_actual = sum(op.temps_operation_actual or 0 for op in ops)
 
-            cost_status = determine_status(montant_actual, montant_plan)
-            delay_status = determine_status(duree_actual, duree_plan)
-
+    
             progress_raw = progression_par_phase.get(phase_normalisee, 0.0)
             progress_on_100 = progress_raw * 4 if progress_raw > 0 else 0.0
             progress_on_100 = min(progress_on_100, 100.0)
@@ -1387,8 +1374,6 @@ def get_project_details(request, projet_id):
                 "actualCost": float(montant_actual),
                 "planDuration": duree_plan,
                 "actualDuration": duree_actual,
-                "costStatus": cost_status,
-                "delayStatus": delay_status
             })
 
         cost_history = [
@@ -1405,7 +1390,9 @@ def get_project_details(request, projet_id):
             "status": projet.status,
             "progression_totale": progression_totale,
             "phases": phases_data,
-            "costHistory": cost_history
+            "costHistory": cost_history,         
+            "date":projet.date_projet
+
         })
 
     except ProjetForage.DoesNotExist:
