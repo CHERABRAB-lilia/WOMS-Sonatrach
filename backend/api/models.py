@@ -94,8 +94,7 @@ class Notification(models.Model):
     TYPES = (
         ('projet_assigne', 'Projet assigné'),
         ('rapport_soumis', 'Rapport soumis'),
-        ('commentaire', 'Nouveau commentaire'),
-        ('autre', 'Autre')
+        ('commentaire', 'Nouveau commentaire')
     )
     
     utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name='notifications')
@@ -103,7 +102,6 @@ class Notification(models.Model):
     message = models.TextField()
     date_creation = models.DateTimeField(auto_now_add=True)
     lu = models.BooleanField(default=False)
-    lien = models.CharField(max_length=255, blank=True, null=True)  # URL ou identifiant pour rediriger l'utilisateur
     
     class Meta:
         ordering = ['-date_creation']

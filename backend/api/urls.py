@@ -31,5 +31,8 @@ urlpatterns = [
 
     path('api/daily-costs/', views.get_daily_costs, name='daily_costs'),
     path('api/projet/<int:projet_id>/phase-costs/', views.get_phase_costs, name='phase_costs'),
-
+    # Corriger ces lignes en ajoutant le préfixe 'api/'
+    path('api/notifications/', views.get_notifications, name='get_notifications'),
+    path('api/notifications/unread-count/', views.get_unread_notifications_count, name='get_unread_notifications_count'),
+    path('api/notifications/<int:notification_id>/read/', views.mark_notification_read, name='mark_notification_read'),
 ]

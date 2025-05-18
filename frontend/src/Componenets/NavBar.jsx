@@ -34,6 +34,7 @@ export default function NavBar() {
       }
     } catch (err) {
       console.error('Error fetching unread notifications count:', err);
+      // Ne pas afficher d'erreur à l'utilisateur, simplement logger l'erreur
     }
   };
 

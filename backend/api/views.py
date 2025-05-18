@@ -38,7 +38,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from collections import defaultdict
 from datetime import date
-from .models import ProjetForage, Operation, Rapport
+from .models import ProjetForage, Operation, Rapport, Notification
 
 
 # Ajoutez cet encodeur JSON personnalisé au début de votre fichier views.py
@@ -765,6 +765,25 @@ def creer_projet_avec_prevision(request):
                 affected_user_id=request.POST.get('affected_user'),
             )
             print(f"Projet créé - ID: {projet.id}")
+            
+            # Création de la notification pour l'ingénieur assigné
+            if projet.affected_user:
+                # Récupérer les informations du créateur du projet
+                createur = Utilisateur.objects.get(id=required_fields['ingenieur_id'])
+            # Créer le message de notification
+                message = f"Vous avez été assigné au projet '{projet.nom_projet}' par {createur.prenom} {createur.nom}."
+                
+                # Créer la notification
+                Notification.objects.create(
+                    utilisateur=projet.affected_user,
+                    type='projet_assigne',
+                    message=message,
+                    lu=False
+                )
+                print(f"Notification créée pour l'utilisateur {projet.affected_user.email}")
+                
+            
+            
             # 3. Lecture du fichier Excel et stockage en binaire
             print("\n[3/5] Lecture et stockage du fichier Excel...")
             fichier_excel = request.FILES['fichier_excel']
@@ -1645,3 +1664,71 @@ def get_phase_costs(request, projet_id):
             'success': False,
             'error': 'Aucune prévision trouvée pour ce projet'
         }, status=404)
+        
+        ###########################################################
+        
+     
+@csrf_exempt
+def get_notifications(request):
+    if request.method == 'GET':
+        user_id = request.GET.get('user_id')
+        
+        if not user_id:
+            return JsonResponse({'error': 'L\'ID utilisateur est requis'}, status=400)
+        
+        try:
+            # Récupérer les notifications de l'utilisateur
+            notifications = Notification.objects.filter(utilisateur_id=user_id).order_by('-date_creation')
+            
+            # Convertir les notifications en format JSON
+            data = []
+            for notif in notifications:
+                data.append({
+                    'id': notif.id,
+                    'type': notif.type,
+                    'message': notif.message,
+                    'date_creation': notif.date_creation.strftime('%d/%m/%Y %H:%M'),
+                    'lu': notif.lu
+                })
+            
+            return JsonResponse(data, safe=False)
+            
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
+    
+    return JsonResponse({'error': 'Méthode non autorisée'}, status=405)
+
+@csrf_exempt
+def mark_notification_read(request, notification_id):
+    if request.method == 'POST':
+        try:
+            notification = Notification.objects.get(id=notification_id)
+            notification.lu = True
+            notification.save()
+            
+            return JsonResponse({'success': True, 'message': 'Notification marquée comme lue'})
+        except Notification.DoesNotExist:
+            return JsonResponse({'error': 'Notification non trouvée'}, status=404)
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
+    
+    return JsonResponse({'error': 'Méthode non autorisée'}, status=405)
+
+@csrf_exempt
+def get_unread_notifications_count(request):
+    if request.method == 'GET':
+        user_id = request.GET.get('user_id')
+        
+        if not user_id:
+            return JsonResponse({'error': 'L\'ID utilisateur est requis'}, status=400)
+        
+        try:
+            # Compter les notifications non lues de l'utilisateur
+            count = Notification.objects.filter(utilisateur_id=user_id, lu=False).count()
+            
+            return JsonResponse({'count': count})
+            
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
+    
+    return JsonResponse({'error': 'Méthode non autorisée'}, status=405)

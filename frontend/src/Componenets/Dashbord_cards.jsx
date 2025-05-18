@@ -134,7 +134,7 @@ const Dashboard = () => {
         <p className="text-gray-600">Vue d'ensemble des projets</p>
       </div>
 
-      {loading && <p className="text-center py-4">Chargement des projets...</p>}
+      {loading && <p className="text-center py-4"></p>}
 
       {error && (
         <div
