@@ -12,10 +12,12 @@ import SideBar from "./Componenets/SideBar";
 import NavBar from "./Componenets/NavBar";
 import User from "./Pages/Users";
 import Profile from "./Pages/Profile"; // Importez le composant Profile
-import DashboardDetails from "./Componenets/DashboardDetails";
 import DashboardDetailsPage from "./Pages/DashboardDetails";
 import NotificationsPage from "./Pages/Notifications";
 import PrivateRoute from "./Componenets/PrivateRoute";
+import Prestataire from "./Pages/Prestataire";
+
+
 
 
 function App() {
@@ -33,6 +35,8 @@ function App() {
         <Route path="/SideBar" element={<SideBar />} />
         <Route path="/dashboard/:id" element={<DashboardDetailsPage />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/prestataires" element={<Prestataire />} />
+
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/profile" element={<Profile />} /> {/* Ajout de la route pour Profile */}
       </Routes>

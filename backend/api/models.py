@@ -98,14 +98,18 @@ class Rapport(models.Model):
     fichier_excel = models.BinaryField()
 
 
-
 class Prestataire(models.Model):
-    id_prestataire = models.AutoField(primary_key=True, db_column='ID_PRESTATAIRE')
-    nom_prestataire = models.CharField(max_length=100, db_column='NOM_PRESTATAIRE')
-    nb_problemes = models.IntegerField(default=0, db_column='NB_PROBLEMES')
-    nb_problemes_resolus = models.IntegerField(default=0, db_column='NB_PROBLEMES_RESOLUS')
-    date_creation = models.DateField(auto_now_add=False, db_column='DATE_CREATION')
+    id_prestataire = models.AutoField(primary_key=True)
+    nom_prestataire = models.CharField(max_length=100)
+    nb_problemes = models.IntegerField(default=0)
+    nb_problemes_resolus = models.IntegerField(default=0)
+    date_creation = models.DateField(auto_now_add=True)
+
+    specialite = models.CharField(max_length=100, null=True, blank=True)
+    localisation = models.CharField(max_length=100, null=True, blank=True)
+    contact_personne = models.CharField(max_length=100, null=True, blank=True)
+    date_collaboration = models.DateField(null=True, blank=True)
 
     class Meta:
-        managed = False  # Ne pas créer/modifier la table, car elle existe déjà dans Oracle
         db_table = 'PRESTATAIRE'
+        managed = False  # Ne pas recréer la table depuis Django

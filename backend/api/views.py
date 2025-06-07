@@ -1745,10 +1745,9 @@ def get_phase_costs(request, projet_id):
 
 #get prestataire
 @csrf_exempt
-def recuperer_liste_prestataires(request):
-    """
-    Retourne la liste des prestataires au format JSON.
-    """
+
+
+def liste_prestataires(request):
     prestataires = Prestataire.objects.all()
 
     data = []
@@ -1756,32 +1755,54 @@ def recuperer_liste_prestataires(request):
         data.append({
             'id': p.id_prestataire,
             'nom': p.nom_prestataire,
+            'specialite': p.specialite,
+            'localisation': p.localisation,
+            'contact': p.contact_personne,
+            'date_collaboration': p.date_collaboration.strftime('%Y-%m-%d') if p.date_collaboration else None,
             'nb_problemes': p.nb_problemes,
             'nb_problemes_resolus': p.nb_problemes_resolus,
-            'date_creation': p.date_creation.strftime('%Y-%m-%d')
+            'date_creation': p.date_creation.strftime('%Y-%m-%d') if p.date_creation else None
         })
 
     return JsonResponse(data, safe=False)
 
 
+
 #creer un prestataire
 @csrf_exempt
-def ajouter_prestataire(nom_prestataire, nb_problemes=0, nb_problemes_resolus=0):
-    """
-    Fonction backend pour ajouter un prestataire dans Oracle.
-    """
-    if nb_problemes < 0 or nb_problemes_resolus < 0:
-        raise ValueError("Les valeurs numériques doivent être positives.")
+def ajouter_prestataire(request):
+    
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
 
-    if nb_problemes_resolus > nb_problemes:
-        raise ValueError("Le nombre de problèmes résolus ne peut pas dépasser le total de problèmes.")
+            nom = data.get('nom')
+            specialite = data.get('specialite')
+            localisation = data.get('localisation')
+            contact = data.get('contact')
+            date_collaboration = data.get('date_collaboration')  # format: "YYYY-MM-DD"
+            nb_problemes = data.get('nb_problemes', 0)
+            nb_problemes_resolus = data.get('nb_problemes_resolus', 0)
 
-    prestataire = Prestataire(
-        nom_prestataire=nom_prestataire,
-        nb_problemes=nb_problemes,
-        nb_problemes_resolus=nb_problemes_resolus,
-        date_creation=timezone.now().date()
-    )
+            # Validation
+            if not nom:
+                return JsonResponse({'error': 'Le nom du prestataire est obligatoire'}, status=400)
 
-    prestataire.save()
-    return prestataire
+            # Création
+            prestataire = Prestataire(
+                nom_prestataire=nom,
+                specialite=specialite,
+                localisation=localisation,
+                contact_personne=contact,
+                date_collaboration=datetime.strptime(date_collaboration, "%Y-%m-%d") if date_collaboration else None,
+                nb_problemes=nb_problemes,
+                nb_problemes_resolus=nb_problemes_resolus
+            )
+            prestataire.save()
+
+            return JsonResponse({'message': 'Prestataire ajouté avec succès'}, status=201)
+
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
+
+    return JsonResponse({'error': 'Méthode non autorisée'}, status=405)
