@@ -6,6 +6,8 @@ import ProjetsIcon from "../Images/Projets.svg";
 import UsersIcon from "../Images/Users.svg";
 import UsersIconWhite from "../Images/UsersGray.svg"; // version blanche !
 import LogoutIcon from "../Images/LogOut.svg";
+// Vous pouvez ajouter une icône spécifique pour les prestataires
+// import PrestatairesIcon from "../Images/Prestataires.svg";
 
 const SideBar = () => {
   const [currentUser, setCurrentUser] = useState(null);
@@ -54,6 +56,10 @@ const SideBar = () => {
     return location.pathname.startsWith("/adduser");
   };
 
+  const isPrestatairesActive = () => {
+    return location.pathname.startsWith("/prestataires");
+  };
+
   return (
     <div className="w-60 bg-[#E4E4E4] h-screen flex flex-col justify-between border-r border-gray-200">
       <div>
@@ -96,6 +102,33 @@ const SideBar = () => {
                 className={`w-5 h-5 ${isProjectsActive() ? "brightness-0 invert" : ""}`}
               />
               <span>Projets</span>
+            </div>
+          </NavLink>
+
+          <NavLink to="/prestataires">
+            <div
+              className={`flex items-center gap-3 px-4 py-2 rounded-lg font-medium ${
+                isPrestatairesActive()
+                  ? "bg-[#EC8C34] text-white"
+                  : "text-gray-700 hover:bg-gray-100"
+              }`}
+            >
+              {/* Icône SVG inline pour les prestataires (vous pouvez la remplacer par une image si vous avez une icône) */}
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className={`w-5 h-5 ${isPrestatairesActive() ? "text-white" : "text-gray-600"}`}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+                />
+              </svg>
+              <span>Prestataires</span>
             </div>
           </NavLink>
 

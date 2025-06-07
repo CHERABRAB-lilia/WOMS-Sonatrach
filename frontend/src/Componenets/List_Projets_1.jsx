@@ -176,8 +176,22 @@ export default function ListProjets1() {
       <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
         {/* Header row */}
         <div className="grid grid-cols-8 bg-[#F9F9F9] text-gray-700 font-medium px-4 py-3 border-b border-gray-200">
-         
-            <div className="px-2">Nom </div>
+          <div className="flex items-center">
+            <div 
+              className="mr-2 cursor-pointer"
+              onClick={handleSelectAll}
+            >
+              <div className="w-5 h-5 rounded border border-gray-400 flex items-center justify-center bg-white">
+                {selectAll && (
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-orange-500" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                  </svg>
+                )}
+              </div>
+            </div>
+            <span>Nom projet</span>
+          </div>
+          
           <div className="px-2">Lieu</div>
           <div className="px-2">Puit</div>
           <div className="px-2">Date Début</div>

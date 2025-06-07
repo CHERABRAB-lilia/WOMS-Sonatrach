@@ -484,7 +484,7 @@ const DashboardDetails = () => {
           </div>
           <div className="flex items-center">
             <div className="w-3 h-3 bg-red-500 rounded mr-2"></div>
-            <span className="text-xs text-gray-600">Dépassement >5%</span>
+            <span className="text-xs text-gray-600">Déépassement ≤5%</span>
           </div>
         </div>
       </div>
