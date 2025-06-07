@@ -21,7 +21,6 @@ from django.core.mail import send_mail
 from django.conf import settings
 import json
 from django.views.decorators.csrf import csrf_exempt
-from django.contrib.auth.models import User
 import logging
 import json
 from .models import Utilisateur
@@ -40,8 +39,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from collections import defaultdict
 from datetime import date
-from .models import ProjetForage, Operation, Rapport
-
+from .models import ProjetForage, Operation, Rapport,Prestataire
 
 # Ajoutez cet encodeur JSON personnalisé au début de votre fichier views.py
 class CustomJSONEncoder(json.JSONEncoder):
@@ -1743,3 +1741,47 @@ def get_phase_costs(request, projet_id):
             'success': False,
             'error': 'Aucune prévision trouvée pour ce projet'
         }, status=404)
+    
+
+#get prestataire
+@csrf_exempt
+def recuperer_liste_prestataires(request):
+    """
+    Retourne la liste des prestataires au format JSON.
+    """
+    prestataires = Prestataire.objects.all()
+
+    data = []
+    for p in prestataires:
+        data.append({
+            'id': p.id_prestataire,
+            'nom': p.nom_prestataire,
+            'nb_problemes': p.nb_problemes,
+            'nb_problemes_resolus': p.nb_problemes_resolus,
+            'date_creation': p.date_creation.strftime('%Y-%m-%d')
+        })
+
+    return JsonResponse(data, safe=False)
+
+
+#creer un prestataire
+@csrf_exempt
+def ajouter_prestataire(nom_prestataire, nb_problemes=0, nb_problemes_resolus=0):
+    """
+    Fonction backend pour ajouter un prestataire dans Oracle.
+    """
+    if nb_problemes < 0 or nb_problemes_resolus < 0:
+        raise ValueError("Les valeurs numériques doivent être positives.")
+
+    if nb_problemes_resolus > nb_problemes:
+        raise ValueError("Le nombre de problèmes résolus ne peut pas dépasser le total de problèmes.")
+
+    prestataire = Prestataire(
+        nom_prestataire=nom_prestataire,
+        nb_problemes=nb_problemes,
+        nb_problemes_resolus=nb_problemes_resolus,
+        date_creation=timezone.now().date()
+    )
+
+    prestataire.save()
+    return prestataire

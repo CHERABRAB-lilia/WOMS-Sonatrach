@@ -28,8 +28,9 @@ urlpatterns = [
     path('api/projet/<int:projet_id>/prog/', views.calculer_progression_projet),
     path("api/progression/<int:projet_id>/", views.get_progression_totale),
     path('api/projets/<int:projet_id>/details/', views.get_project_details, name='projet-details'),
-
     path('api/daily-costs/', views.get_daily_costs, name='daily_costs'),
     path('api/projet/<int:projet_id>/phase-costs/', views.get_phase_costs, name='phase_costs'),
+    path('api/prestataire/all',views.recuperer_liste_prestataires, name='new_prestataire'),
+    path('api/prestataire/new',views.ajouter_prestataire, name='new_prestataire'),
 
 ]

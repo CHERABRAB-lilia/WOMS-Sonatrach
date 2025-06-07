@@ -96,3 +96,16 @@ class Rapport(models.Model):
     probleme = models.TextField(blank=True, null=True) #to allow null 
     solution = models.TextField(blank=True, null=True)
     fichier_excel = models.BinaryField()
+
+
+
+class Prestataire(models.Model):
+    id_prestataire = models.AutoField(primary_key=True, db_column='ID_PRESTATAIRE')
+    nom_prestataire = models.CharField(max_length=100, db_column='NOM_PRESTATAIRE')
+    nb_problemes = models.IntegerField(default=0, db_column='NB_PROBLEMES')
+    nb_problemes_resolus = models.IntegerField(default=0, db_column='NB_PROBLEMES_RESOLUS')
+    date_creation = models.DateField(auto_now_add=False, db_column='DATE_CREATION')
+
+    class Meta:
+        managed = False  # Ne pas créer/modifier la table, car elle existe déjà dans Oracle
+        db_table = 'PRESTATAIRE'
