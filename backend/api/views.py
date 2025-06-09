@@ -1769,40 +1769,23 @@ def liste_prestataires(request):
 
 
 #creer un prestataire
+@api_view(['POST'])
 @csrf_exempt
 def ajouter_prestataire(request):
-    
-    if request.method == 'POST':
-        try:
-            data = json.loads(request.body)
+    print("DATA REÇUE:", request.data)
 
-            nom = data.get('nom')
-            specialite = data.get('specialite')
-            localisation = data.get('localisation')
-            contact = data.get('contact')
-            date_collaboration = data.get('date_collaboration')  # format: "YYYY-MM-DD"
-            nb_problemes = data.get('nb_problemes', 0)
-            nb_problemes_resolus = data.get('nb_problemes_resolus', 0)
-
-            # Validation
-            if not nom:
-                return JsonResponse({'error': 'Le nom du prestataire est obligatoire'}, status=400)
-
-            # Création
-            prestataire = Prestataire(
-                nom_prestataire=nom,
-                specialite=specialite,
-                localisation=localisation,
-                contact_personne=contact,
-                date_collaboration=datetime.strptime(date_collaboration, "%Y-%m-%d") if date_collaboration else None,
-                nb_problemes=nb_problemes,
-                nb_problemes_resolus=nb_problemes_resolus
-            )
-            prestataire.save()
-
-            return JsonResponse({'message': 'Prestataire ajouté avec succès'}, status=201)
-
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=500)
-
-    return JsonResponse({'error': 'Méthode non autorisée'}, status=405)
+    try:
+        prestataire = Prestataire.objects.create(
+            nom_prestataire=request.data.get("nom_prestataire", ""),
+            specialite=request.data.get("specialite", ""),
+            localisation=request.data.get("localisation", ""),
+            contact_personne=request.data.get("contact_personne", ""),
+            date_collaboration=request.data.get("date_collaboration"),  # doit être "YYYY-MM-DD"
+            nb_problemes=request.data.get("nb_problemes", 0),
+            nb_problemes_resolus=request.data.get("nb_problemes_resolus", 0),
+        )
+        print("Prestataire créé:", prestataire)
+        return Response({"message": "Ajout réussi"}, status=201)
+    except Exception as e:
+        print("Erreur serveur:", e)
+        return Response({"error": str(e)}, status=500)
