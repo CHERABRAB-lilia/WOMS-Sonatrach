@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import AjouterPrestataire   from  "./AjouterPrestataire"
 
 const PrestataireDashboard = () => {
   const [prestataires, setPrestataires] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showChart, setShowChart] = useState(false);
-  const navigate = useNavigate();
+  const [showAddModal, setShowAddModal] = useState(false);
 
   // Fetch prestataires data
   useEffect(() => {
@@ -35,6 +36,7 @@ const PrestataireDashboard = () => {
             nom: "Entreprise Nationale de Forage",
             dateDebut: "2020-01-15",
             nbProblemes: 12,
+            nbProblemesResolus: 8,
             location: "Hassi Messaoud",
             contact: "Abdelkader Benali",
             specialite: "Forage et Maintenance"
@@ -44,6 +46,7 @@ const PrestataireDashboard = () => {
             nom: "Algerian Petroleum Services",
             dateDebut: "2019-06-20",
             nbProblemes: 8,
+            nbProblemesResolus: 6,
             location: "Oran",
             contact: "Fatima Cherif",
             specialite: "Services Pétroliers"
@@ -53,6 +56,7 @@ const PrestataireDashboard = () => {
             nom: "Saidal Construction",
             dateDebut: "2021-03-10",
             nbProblemes: 25,
+            nbProblemesResolus: 15,
             location: "Alger",
             contact: "Mohamed Slimani",
             specialite: "Construction Industrielle"
@@ -62,6 +66,7 @@ const PrestataireDashboard = () => {
             nom: "Teknika Engineering",
             dateDebut: "2018-11-05",
             nbProblemes: 5,
+            nbProblemesResolus: 5,
             location: "Skikda",
             contact: "Amina Boudjemaa",
             specialite: "Ingénierie"
@@ -71,6 +76,7 @@ const PrestataireDashboard = () => {
             nom: "Naftal Services",
             dateDebut: "2022-02-28",
             nbProblemes: 15,
+            nbProblemesResolus: 10,
             location: "Constantine",
             contact: "Youcef Khelifi",
             specialite: "Transport et Logistique"
@@ -80,6 +86,7 @@ const PrestataireDashboard = () => {
             nom: "Sonacome Industrial",
             dateDebut: "2020-09-12",
             nbProblemes: 3,
+            nbProblemesResolus: 2,
             location: "Tlemcen",
             contact: "Zohra Messaadi",
             specialite: "Équipements Industriels"
@@ -97,9 +104,21 @@ const PrestataireDashboard = () => {
     return new Date(dateString).toLocaleDateString('fr-FR', options);
   };
 
-  // Rediriger vers la page d'ajout d'un nouveau prestataire
-  const handleAddPrestataire = () => {
-    navigate('/prestataires/add');
+  // Fonction pour ajouter un nouveau prestataire
+  const handleAddPrestataire = (newPrestataire) => {
+    setPrestataires(prev => [...prev, newPrestataire]);
+    setShowAddModal(false);
+    
+    // Ici vous pouvez aussi faire un appel API pour sauvegarder en base
+    // try {
+    //   const response = await fetch("http://localhost:8000/api/prestataires/", {
+    //     method: "POST",
+    //     headers: { "Content-Type": "application/json" },
+    //     body: JSON.stringify(newPrestataire)
+    //   });
+    // } catch (error) {
+    //   console.error("Erreur lors de l'ajout:", error);
+    // }
   };
 
   // Obtenir le style du badge de problèmes
@@ -115,7 +134,7 @@ const PrestataireDashboard = () => {
     }
   };
 
-  // Préparer les données pour le graphique
+  // Préparer les données pour le graphique avec deux colonnes
   const getChartData = () => {
     return prestataires
       .sort((a, b) => b.nbProblemes - a.nbProblemes)
@@ -123,14 +142,17 @@ const PrestataireDashboard = () => {
         nom: prestataire.nom.length > 20 
           ? prestataire.nom.substring(0, 20) + '...' 
           : prestataire.nom,
-        problemes: prestataire.nbProblemes
+        "Problèmes Total": prestataire.nbProblemes,
+        "Problèmes Résolus": prestataire.nbProblemesResolus ,
+        "Problèmes En Cours": (prestataire.nbProblemes - (prestataire.nbProblemesResolus ))
       }));
   };
 
   // Calculer les statistiques
   const totalProblemes = prestataires.reduce((sum, p) => sum + p.nbProblemes, 0);
+  const totalProblemesResolus = prestataires.reduce((sum, p) => sum + (p.nbProblemesResolus || 0), 0);
   const moyenneProblemes = prestataires.length > 0 ? (totalProblemes / prestataires.length).toFixed(1) : 0;
-  const prestataireProblematique = prestataires.find(p => p.nbProblemes === Math.max(...prestataires.map(p => p.nbProblemes)));
+  const tauxResolution = totalProblemes > 0 ? ((totalProblemesResolus / totalProblemes) * 100).toFixed(1) : 0;
 
   return (
     <div className="p-6 bg-white min-h-screen">
@@ -157,7 +179,7 @@ const PrestataireDashboard = () => {
               {showChart ? 'Masquer Graphique' : 'Voir Graphique'}
             </button>
             <button
-              onClick={handleAddPrestataire}
+              onClick={() => setShowAddModal(true)}
               className="px-4 py-2 bg-[#EC8C34] hover:bg-[#d07a2a]  text-white font-medium rounded-md transition-colors flex items-center"
             >
               <svg 
@@ -176,7 +198,7 @@ const PrestataireDashboard = () => {
       </div>
 
       {/* Statistiques */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
         <div className="bg-white p-6 rounded-lg shadow-md border-l-4 border-[#EC8C34] hover:shadow-lg transition-shadow">
           <div className="flex items-center justify-between">
             <div>
@@ -219,12 +241,33 @@ const PrestataireDashboard = () => {
           </div>
         </div>
         
+        <div className="bg-white p-6 rounded-lg shadow-md border-l-4 border-green-500 hover:shadow-lg transition-shadow">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-xl font-semibold text-gray-800">Problèmes Résolus</h3>
+              <p className="text-3xl font-bold text-green-600 mt-2">{totalProblemesResolus}</p>
+              <p className="text-sm text-gray-600 mt-1">Incidents traités</p>
+            </div>
+            <div className="bg-green-100 p-3 rounded-full">
+              <svg 
+                xmlns="http://www.w3.org/2000/svg" 
+                className="h-8 w-8 text-green-600" 
+                fill="none" 
+                viewBox="0 0 24 24" 
+                stroke="currentColor"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+        
         <div className="bg-white p-6 rounded-lg shadow-md border-l-4 border-blue-500 hover:shadow-lg transition-shadow">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-xl font-semibold text-gray-800">Moyenne Problèmes</h3>
-              <p className="text-3xl font-bold text-blue-600 mt-2">{moyenneProblemes}</p>
-              <p className="text-sm text-gray-600 mt-1">Par prestataire</p>
+              <h3 className="text-xl font-semibold text-gray-800">Taux de Résolution</h3>
+              <p className="text-3xl font-bold text-blue-600 mt-2">{tauxResolution}%</p>
+              <p className="text-sm text-gray-600 mt-1">Efficacité globale</p>
             </div>
             <div className="bg-blue-100 p-3 rounded-full">
               <svg 
@@ -241,12 +284,12 @@ const PrestataireDashboard = () => {
         </div>
       </div>
 
-      {/* Graphique */}
+      {/* Graphique avec deux colonnes */}
       {showChart && (
         <div className="bg-white p-6 rounded-lg shadow-md mb-6">
-          <h3 className="text-lg font-semibold text-gray-700 mb-4">Nombre de Problèmes par Prestataire</h3>
+          <h3 className="text-lg font-semibold text-gray-700 mb-4">Comparaison Problèmes Total vs Résolus par Prestataire</h3>
           <ResponsiveContainer width="100%" height={400}>
-            <BarChart data={getChartData()}>
+            <BarChart data={getChartData()} margin={{ top: 20, right: 30, left: 20, bottom: 100 }}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis 
                 dataKey="nom" 
@@ -257,13 +300,21 @@ const PrestataireDashboard = () => {
               />
               <YAxis />
               <Tooltip 
-                formatter={(value, name) => [value, 'Problèmes signalés']}
+                formatter={(value, name) => [value, name]}
                 labelFormatter={(label) => `Prestataire: ${label}`}
               />
+              <Legend />
               <Bar 
-                dataKey="problemes" 
+                dataKey="Problèmes Total" 
                 fill="#EC8C34"
                 radius={[4, 4, 0, 0]}
+                name="Problèmes Total"
+              />
+              <Bar 
+                dataKey="Problèmes Résolus" 
+                fill="#10B981"
+                radius={[4, 4, 0, 0]}
+                name="Problèmes Résolus"
               />
             </BarChart>
           </ResponsiveContainer>
@@ -288,9 +339,14 @@ const PrestataireDashboard = () => {
             <div className="p-5">
               <div className="flex justify-between items-start mb-4">
                 <h2 className="text-xl font-semibold text-gray-800">{prestataire.nom}</h2>
-                <span className={`px-3 py-1 rounded-full text-xs font-medium ${getProblemeStyle(prestataire.nbProblemes)}`}>
-                  {prestataire.nbProblemes} problème{prestataire.nbProblemes > 1 ? 's' : ''}
-                </span>
+                <div className="flex flex-col space-y-1">
+                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${getProblemeStyle(prestataire.nbProblemes)}`}>
+                    {prestataire.nbProblemes} problème{prestataire.nbProblemes > 1 ? 's' : ''}
+                  </span>
+                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                    {prestataire.nbProblemesResolus || 0} résolu{(prestataire.nbProblemesResolus || 0) > 1 ? 's' : ''}
+                  </span>
+                </div>
               </div>
               
               <div className="mb-4">
@@ -356,6 +412,13 @@ const PrestataireDashboard = () => {
           <p className="mt-1 text-gray-500">Aucun prestataire n'est disponible pour le moment.</p>
         </div>
       )}
+
+      {/* Modal d'ajout de prestataire */}
+      <AjouterPrestataire
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        onSubmit={handleAddPrestataire}
+      />
     </div>
   );
 };
