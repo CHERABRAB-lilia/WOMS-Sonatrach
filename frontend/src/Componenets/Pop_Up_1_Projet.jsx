@@ -12,7 +12,7 @@ export default function Pop_Up_1_Projet({ onClose, onSuccess }) {
   const [startDate, setStartDate] = useState(new Date());
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [fileName, setFileName] = useState("");
-  const fileInputRef = useRef(null); // Référence pour l'input file
+  const fileInputRef = useRef(null);
   const currentUserId = localStorage.getItem("userId");
 
   const [ingenieurs, setIngenieurs] = useState([]);
@@ -38,7 +38,7 @@ export default function Pop_Up_1_Projet({ onClose, onSuccess }) {
     formData.append("lieu", lieu);
     formData.append("ingenieur_id", currentUserId);
     formData.append("affected_user", selectedIngenieur);
-    formData.append("date_projet", startDate.toISOString().split("T")[0]); // format YYYY-MM-DD
+    formData.append("date_projet", startDate.toISOString().split("T")[0]);
     formData.append("type_puit", typePuit);
     axios
       .post("http://127.0.0.1:8000/api/creer-projet/", formData)
@@ -58,14 +58,14 @@ export default function Pop_Up_1_Projet({ onClose, onSuccess }) {
 
   // Gérer le clic sur le texte pour ouvrir l'explorateur de fichiers
   const handleClickImport = () => {
-    fileInputRef.current.click(); // Déclenche le clic sur l'input file caché
+    fileInputRef.current.click();
   };
 
   // Gérer la sélection du fichier
   const handleFileChange = (event) => {
     const file = event.target.files[0];
     if (file) {
-      setFileName(file.name); // Met à jour le nom du fichier sélectionné
+      setFileName(file.name);
     }
   };
 
@@ -84,9 +84,10 @@ export default function Pop_Up_1_Projet({ onClose, onSuccess }) {
   return (
     <div>
       {!showSuccessPopup ? (
-        <div className="fixed inset-0 bg-gray-900 bg-opacity-50 flex justify-center items-center z-50">
-          <div className="bg-white p-8 rounded-lg w-[600px] h-[auto]">
-            <div className="flex justify-between items-center mb-2">
+        <div className="fixed inset-0 bg-gray-900 bg-opacity-50 flex justify-center items-center z-50 p-4">
+          <div className="bg-white rounded-lg w-full max-w-2xl max-h-[95vh] flex flex-col">
+            {/* Header - Fixed */}
+            <div className="flex justify-between items-center p-6 pb-4 flex-shrink-0">
               <h2 className="font-bold text-lg">Créer projet</h2>
               <img
                 src={annulerIcon}
@@ -96,125 +97,130 @@ export default function Pop_Up_1_Projet({ onClose, onSuccess }) {
               />
             </div>
 
-            <div className="border-t bg-[#515151] opacity-70 my-4"></div>
+            <div className="border-t bg-[#515151] opacity-70 mx-6"></div>
 
-            {/* Import fichier Excel */}
-            <div className="flex flex-col items-center mb-6">
-              <img src={excelIcon} alt="Excel" className="w-8 h-8 mb-2" />
-              <span
-                className="text-sm text-gray-600 underline cursor-pointer"
-                onClick={handleClickImport}
-              >
-                {fileName ? fileName : "Importer le rapport des prévisions"}
-              </span>
-              <input
-                type="file"
-                accept=".xlsx, .xls"
-                ref={fileInputRef}
-                style={{ display: "none" }}
-                onChange={handleFileChange}
-              />
-            </div>
-
-            {/* Formulaire */}
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm text-gray-700 font-semibold mb-1">
-                  Nom projet
-                </label>
-                <input
-                  type="text"
-                  placeholder="Entrez le nom du projet"
-                  value={nomProjet}
-                  onChange={(e) => setNomProjet(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm text-gray-700 font-semibold mb-1">
-                  Nom puit
-                </label>
-                <input
-                  type="text"
-                  placeholder="Entrez le nom du puit"
-                  value={nomPuit}
-                  onChange={(e) => setNomPuit(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm text-gray-700 font-semibold mb-1">
-                  Type de puits
-                </label>
-                <select
-                  value={typePuit}
-                  onChange={(e) => setTypePuit(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
+            {/* Scrollable Content */}
+            <div className="flex-1 overflow-y-auto px-6 py-4">
+              {/* Import fichier Excel */}
+              <div className="flex flex-col items-center mb-6">
+                <img src={excelIcon} alt="Excel" className="w-8 h-8 mb-2" />
+                <span
+                  className="text-sm text-gray-600 underline cursor-pointer text-center"
+                  onClick={handleClickImport}
                 >
-                  <option value="">Sélectionnez un type de puits</option>
-                  {typesPuits.map((type, index) => (
-                    <option key={index} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm text-gray-700 font-semibold mb-1">
-                  Lieu
-                </label>
+                  {fileName ? fileName : "Importer le rapport des prévisions"}
+                </span>
                 <input
-                  type="text"
-                  placeholder="Entrez le lieu"
-                  value={lieu}
-                  onChange={(e) => setLieu(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
+                  type="file"
+                  accept=".xlsx, .xls"
+                  ref={fileInputRef}
+                  style={{ display: "none" }}
+                  onChange={handleFileChange}
                 />
               </div>
 
-              <div>
-                <label className="block text-sm text-gray-700 font-semibold mb-1">
-                  Ingénieur assigné
-                </label>
-                <select
-                  value={selectedIngenieur}
-                  onChange={(e) => setSelectedIngenieur(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
-                >
-                  <option value="">Sélectionnez un ingénieur</option>
-                  {ingenieurs.map((ingenieur) => (
-                    <option key={ingenieur.id} value={ingenieur.id}>
-                      {ingenieur.nom} {ingenieur.prenom}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {/* Formulaire */}
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm text-gray-700 font-semibold mb-1">
+                    Nom projet
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Entrez le nom du projet"
+                    value={nomProjet}
+                    onChange={(e) => setNomProjet(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-sm text-gray-700 font-semibold mb-1">
-                  Date début
-                </label>
-                <div className="relative">
-                  <DatePicker
-                    selected={startDate}
-                    onChange={(date) => setStartDate(date)}
-                    placeholderText="Sélectionnez la date"
-                    className="w-full px-4 py-2 pl-10 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
+                <div>
+                  <label className="block text-sm text-gray-700 font-semibold mb-1">
+                    Nom puit
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Entrez le nom du puit"
+                    value={nomPuit}
+                    onChange={(e) => setNomPuit(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
                   />
-                  <img
-                    src={calendarIcon}
-                    alt="Calendrier"
-                    className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 pointer-events-none"
+                </div>
+
+                <div>
+                  <label className="block text-sm text-gray-700 font-semibold mb-1">
+                    Type de puits
+                  </label>
+                  <select
+                    value={typePuit}
+                    onChange={(e) => setTypePuit(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
+                  >
+                    <option value="">Sélectionnez un type de puits</option>
+                    {typesPuits.map((type, index) => (
+                      <option key={index} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm text-gray-700 font-semibold mb-1">
+                    Lieu
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Entrez le lieu"
+                    value={lieu}
+                    onChange={(e) => setLieu(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-sm text-gray-700 font-semibold mb-1">
+                    Ingénieur assigné
+                  </label>
+                  <select
+                    value={selectedIngenieur}
+                    onChange={(e) => setSelectedIngenieur(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
+                  >
+                    <option value="">Sélectionnez un ingénieur</option>
+                    {ingenieurs.map((ingenieur) => (
+                      <option key={ingenieur.id} value={ingenieur.id}>
+                        {ingenieur.nom} {ingenieur.prenom}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm text-gray-700 font-semibold mb-1">
+                    Date début
+                  </label>
+                  <div className="relative">
+                    <DatePicker
+                      selected={startDate}
+                      onChange={(date) => setStartDate(date)}
+                      placeholderText="Sélectionnez la date"
+                      className="w-full px-4 py-2 pl-10 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
+                    />
+                    <img
+                      src={calendarIcon}
+                      alt="Calendrier"
+                      className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 pointer-events-none"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="flex justify-end mt-6">
+            {/* Footer - Fixed */}
+            <div className="flex justify-end p-6 pt-4 border-t border-gray-200 flex-shrink-0">
               <button
-                className="bg-[#EC8C34] text-white w-1/3 px-6 py-2 rounded-md hover:bg-orange-600"
+                className="bg-[#EC8C34] text-white px-8 py-2 rounded-md hover:bg-orange-600 transition-colors"
                 onClick={handleCreateClick}
               >
                 Créer

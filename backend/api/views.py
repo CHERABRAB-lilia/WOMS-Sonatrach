@@ -392,9 +392,12 @@ def import_excel(request):
         excel_file = request.FILES['file']
         user_id = request.POST.get('user_id')
         projet_id = request.POST.get('projet_id')
-        probleme = request.POST.get('probleme', '')
-        solution = request.POST.get('solution', '')
-        
+        probleme = request.POST.get('probleme', '').strip()
+        solution = request.POST.get('solution', '').strip()
+        prestataire_id = request.POST.get('prestataire')
+        if probleme and prestataire_id:
+         increment_nb_probleme(prestataire_id)
+
         # Vérification des champs requis
         if not user_id or not projet_id:
             return JsonResponse({"error": "User ID and Project ID are required"}, status=400)
@@ -631,6 +634,14 @@ def import_excel(request):
 
 
 
+def increment_nb_probleme(prestataire_id):
+    try:
+        prestataire = Prestataire.objects.get(id_prestataire=prestataire_id)
+        prestataire.nb_problemes += 1
+        prestataire.save()
+        return True
+    except Prestataire.DoesNotExist:
+        return False
 
 
 
@@ -1618,6 +1629,7 @@ def get_project_details(request, projet_id):
             "title": projet.nom_projet,
             "description": f"Puit : {projet.nom_puit}, Lieu : {projet.lieu}",
             "status": projet.status,
+            "lieu": projet.lieu,
             "progression_totale": progression_totale,
             "phases": phases_data,
             "costHistory": cost_history,         
