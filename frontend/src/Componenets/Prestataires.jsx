@@ -15,7 +15,6 @@ const PrestataireDashboard = () => {
     const fetchPrestataires = async () => {
       try {
         setLoading(true);
-        // Remplacez l'URL par votre endpoint API réel
         const response = await fetch("http://localhost:8000/api/prestataires/");
         
         if (!response.ok) {
@@ -36,7 +35,7 @@ const PrestataireDashboard = () => {
             nom: "Entreprise Nationale de Forage",
             dateDebut: "2020-01-15",
             nbProblemes: 12,
-            nbProblemesResolus: 8,
+            nb_problemes_resolus: 8,
             location: "Hassi Messaoud",
             contact: "Abdelkader Benali",
             specialite: "Forage et Maintenance"
@@ -46,7 +45,7 @@ const PrestataireDashboard = () => {
             nom: "Algerian Petroleum Services",
             dateDebut: "2019-06-20",
             nbProblemes: 8,
-            nbProblemesResolus: 6,
+            nb_problemes_resolus: 6,
             location: "Oran",
             contact: "Fatima Cherif",
             specialite: "Services Pétroliers"
@@ -56,7 +55,7 @@ const PrestataireDashboard = () => {
             nom: "Saidal Construction",
             dateDebut: "2021-03-10",
             nbProblemes: 25,
-            nbProblemesResolus: 15,
+            nb_problemes_resolus: 15,
             location: "Alger",
             contact: "Mohamed Slimani",
             specialite: "Construction Industrielle"
@@ -66,7 +65,7 @@ const PrestataireDashboard = () => {
             nom: "Teknika Engineering",
             dateDebut: "2018-11-05",
             nbProblemes: 5,
-            nbProblemesResolus: 5,
+            nb_problemes_resolus: 5,
             location: "Skikda",
             contact: "Amina Boudjemaa",
             specialite: "Ingénierie"
@@ -76,7 +75,7 @@ const PrestataireDashboard = () => {
             nom: "Naftal Services",
             dateDebut: "2022-02-28",
             nbProblemes: 15,
-            nbProblemesResolus: 10,
+            nb_problemes_resolus: 10,
             location: "Constantine",
             contact: "Youcef Khelifi",
             specialite: "Transport et Logistique"
@@ -86,7 +85,7 @@ const PrestataireDashboard = () => {
             nom: "Sonacome Industrial",
             dateDebut: "2020-09-12",
             nbProblemes: 3,
-            nbProblemesResolus: 2,
+            nb_problemes_resolus: 2,
             location: "Tlemcen",
             contact: "Zohra Messaadi",
             specialite: "Équipements Industriels"
@@ -137,20 +136,20 @@ const PrestataireDashboard = () => {
   // Préparer les données pour le graphique avec deux colonnes
   const getChartData = () => {
     return prestataires
-      .sort((a, b) => b.nbProblemes - a.nbProblemes)
+      .sort((a, b) => b.nb_problemes - a.nb_problemes)
       .map(prestataire => ({
         nom: prestataire.nom.length > 20 
           ? prestataire.nom.substring(0, 20) + '...' 
           : prestataire.nom,
-        "Problèmes Total": prestataire.nbProblemes,
-        "Problèmes Résolus": prestataire.nbProblemesResolus ,
-        "Problèmes En Cours": (prestataire.nbProblemes - (prestataire.nbProblemesResolus ))
+        "Problèmes Total": prestataire.nb_problemes,
+        "Problèmes Résolus": prestataire.nb_problemes_resolus ,
+        "Problèmes En Cours": (prestataire.nb_problemes - (prestataire.nb_problemes_resolus ))
       }));
   };
 
   // Calculer les statistiques
-  const totalProblemes = prestataires.reduce((sum, p) => sum + p.nbProblemes, 0);
-  const totalProblemesResolus = prestataires.reduce((sum, p) => sum + (p.nbProblemesResolus || 0), 0);
+  const totalProblemes = prestataires.reduce((sum, p) => sum + p.nb_problemes, 0);
+  const totalProblemesResolus = prestataires.reduce((sum, p) => sum + (p.nb_problemes_resolus || 0), 0);
   const moyenneProblemes = prestataires.length > 0 ? (totalProblemes / prestataires.length).toFixed(1) : 0;
   const tauxResolution = totalProblemes > 0 ? ((totalProblemesResolus / totalProblemes) * 100).toFixed(1) : 0;
 
@@ -339,12 +338,13 @@ const PrestataireDashboard = () => {
             <div className="p-5">
               <div className="flex justify-between items-start mb-4">
                 <h2 className="text-xl font-semibold text-gray-800">{prestataire.nom}</h2>
+
                 <div className="flex flex-col space-y-1">
                   <span className={`px-3 py-1 rounded-full text-xs font-medium ${getProblemeStyle(prestataire.nbProblemes)}`}>
-                    {prestataire.nbProblemes} problème{prestataire.nbProblemes > 1 ? 's' : ''}
+                    {prestataire.nb_problemes} problème{prestataire.nb_problemes > 1 ? 's' : ''}
                   </span>
                   <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                    {prestataire.nbProblemesResolus || 0} résolu{(prestataire.nbProblemesResolus || 0) > 1 ? 's' : ''}
+                    {prestataire.nb_problemes_resolus || 0} résolu{(prestataire.nb_problemes_resolus || 0) > 1 ? 's' : ''}
                   </span>
                 </div>
               </div>
@@ -373,7 +373,7 @@ const PrestataireDashboard = () => {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
-                  <span className="text-sm text-gray-600">{prestataire.location}</span>
+                  <span className="text-sm text-gray-600">{prestataire.localisation}</span>
                 </div>
               </div>
               
@@ -384,7 +384,7 @@ const PrestataireDashboard = () => {
                 </div>
                 <div className="text-right">
                   <span className="text-gray-600 block">Début collaboration</span>
-                  <span className="font-medium">{formatDate(prestataire.dateDebut)}</span>
+                  <span className="font-medium">{formatDate(prestataire.date_collaboration)}</span>
                 </div>
               </div>
             </div>

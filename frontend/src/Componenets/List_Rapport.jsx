@@ -7,7 +7,7 @@ import Pop_Up_1_Rapport from "./Pop_Up_1_Rapport";
 import RapportPreviewModal from "./RapportPreviewModal";
 import axios from "axios";
 import { useParams } from "react-router-dom"; // Assurez-vous d'avoir react-router-dom installé
-import { useLocation } from 'react-router-dom';
+import { useLocation } from "react-router-dom";
 import { FaEye } from "react-icons/fa";
 
 const Rapports = () => {
@@ -21,6 +21,8 @@ const Rapports = () => {
   const location = useLocation();
   const projectId = location.state?.projectId;
   const [selectedRapport, setSelectedRapport] = useState(null);
+  const [project, setProject] = useState(null);
+  const { nomProjet } = useParams();
 
   // Récupérer l'ID du projet depuis l'URL si vous utilisez react-router
   // Si vous ne l'avez pas dans l'URL, ajustez selon votre besoin
@@ -41,7 +43,7 @@ const Rapports = () => {
 
     // Get project data (you might need to fetch this from an API or pass as prop)
     const projectData = {
-      id: projectId, // From URL params
+      nomProjet: projectId, // From URL params
       // Add other project fields if needed
     };
     setCurrentProject(projectData);
@@ -62,39 +64,62 @@ const Rapports = () => {
           setLoading(false);
           return;
         }
-        
-        const response = await axios.get(`http://127.0.0.1:8000/api/projets/${projectId}/rapports/`);
+
+        const response = await axios.get(
+          `http://127.0.0.1:8000/api/projets/${projectId}/rapports/`
+        );
         setRapports(response.data);
         setLoading(false);
       } catch (err) {
-        setError('Erreur lors du chargement des rapports');
+        setError("Erreur lors du chargement des rapports");
         setLoading(false);
-        console.error('Erreur:', err);
+        console.error("Erreur:", err);
       }
     };
 
     fetchRapports();
   }, [projectId]);
 
-const handlePreview = async (rapportId) => {
-  try {
-    const response = await axios.get(`http://127.0.0.1:8000/api/rapports/${rapportId}/apercu/`);
-    setSelectedRapport(response.data);
-  } catch (error) {
-    console.error("Erreur lors de l'aperçu :", error);
-    alert("Impossible de charger l'aperçu.");
-  }
-};
+  const handlePreview = async (rapportId) => {
+    try {
+      const response = await axios.get(
+        `http://127.0.0.1:8000/api/rapports/${rapportId}/apercu/`
+      );
+      setSelectedRapport(response.data);
+    } catch (error) {
+      console.error("Erreur lors de l'aperçu :", error);
+      alert("Impossible de charger l'aperçu.");
+    }
+  };
 
   const handleDownload = (rapportId) => {
     // Redirection vers l'API de téléchargement
     window.location.href = `http://127.0.0.1:8000/api/rapports/${rapportId}/telecharger/`;
   };
 
+  console.log("ggggggggggggggggggggggg", projectId);
+  useEffect(() => {
+    fetch(`http://localhost:8000/api/projets/${projectId}/details/`)
+      .then((res) => res.json())
+      .then((data) => {
+        setProject(data);
+        console.log("Données du projet :", data);
+        setLoading(false);
+      })
+      .catch((error) => {
+        console.error("Erreur lors de la récupération du projet :", error);
+        setLoading(false);
+      });
+  }, [projectId]);
+
   return (
     <div className="p-6 bg-white max-w-6xl mx-auto rounded-lg ">
-      <h1 className="text-2xl font-bold mb-2">FRG-HM-001</h1>
-      <p className="text-gray-500 mb-6">1 juillet 2024 - FFF-1</p>
+      <h1 className="text-2xl font-bold mb-2">
+        Projet : {project ? project.title : "Chargement du projet..."}
+      </h1>
+      <p className="text-gray-500 mb-6">
+        Date de création: {project ? project.date : "Chargement du projet..."}
+      </p>
 
       {/* Barre de recherche + bouton */}
       <div className="flex justify-end items-center gap-4 mb-6">
@@ -127,10 +152,8 @@ const handlePreview = async (rapportId) => {
       {loading && (
         <div className="text-center py-4">Chargement des rapports...</div>
       )}
-      
-      {error && (
-        <div className="text-center py-4 text-red-500">{error}</div>
-      )}
+
+      {error && <div className="text-center py-4 text-red-500">{error}</div>}
 
       {/* En-tête du tableau */}
       {!loading && !error && (
@@ -144,11 +167,15 @@ const handlePreview = async (rapportId) => {
 
           {/* Liste filtrée des rapports */}
           {rapports.length === 0 ? (
-            <div className="text-center py-6 text-gray-500">Aucun rapport disponible pour ce projet.</div>
+            <div className="text-center py-6 text-gray-500">
+              Aucun rapport disponible pour ce projet.
+            </div>
           ) : (
             rapports
               .filter((rapport) =>
-                rapport.nom ? rapport.nom.toLowerCase().includes(searchTerm.toLowerCase()) : true
+                rapport.nom
+                  ? rapport.nom.toLowerCase().includes(searchTerm.toLowerCase())
+                  : true
               )
               .map((rapport, index) => (
                 <div
@@ -156,8 +183,12 @@ const handlePreview = async (rapportId) => {
                   className="grid grid-cols-4 bg-white py-3 shadow-sm border-b border-gray-100"
                 >
                   <div className="px-8">{index + 1 || "Sans titre"}</div>
-                  <div className="px-8">{rapport.operation || "Sans titre"}</div>
-                  <div className="px-8">{rapport.date || "Date non disponible"}</div>
+                  <div className="px-8">
+                    {rapport.operation || "Sans titre"}
+                  </div>
+                  <div className="px-8">
+                    {rapport.date || "Date non disponible"}
+                  </div>
                   <div className="px-8">
                     <img
                       src={excelIcon}
@@ -166,11 +197,11 @@ const handlePreview = async (rapportId) => {
                       onClick={() => handleDownload(rapport.id)}
                       title="Télécharger le fichier Excel"
                     />
-                     <FaEye
-                              className="w-5 h-5 text-gray-700 cursor-pointer hover:text-orange-500"
-                              onClick={() => handlePreview(rapport.id)}
-                              title="Aperçu du rapport"
-                        />
+                    <FaEye
+                      className="w-5 h-5 text-gray-700 cursor-pointer hover:text-orange-500"
+                      onClick={() => handlePreview(rapport.id)}
+                      title="Aperçu du rapport"
+                    />
                   </div>
                 </div>
               ))
@@ -180,31 +211,32 @@ const handlePreview = async (rapportId) => {
 
       {/* Popup */}
       {showPopup && (
-        <Pop_Up_1_Rapport 
-          projetId={projectId} 
-          onClose={() => setShowPopup(false)} 
+        <Pop_Up_1_Rapport
+          projetId={projectId}
+          onClose={() => setShowPopup(false)}
           onSuccess={() => {
             // Recharger les rapports après ajout d'un nouveau
             const fetchRapports = async () => {
               try {
-                const response = await axios.get(`http://127.0.0.1:8000/api/projets/${projectId}/rapports/`);
+                const response = await axios.get(
+                  `http://127.0.0.1:8000/api/projets/${projectId}/rapports/`
+                );
                 setRapports(response.data);
               } catch (err) {
-                console.error('Erreur lors du rechargement des rapports:', err);
+                console.error("Erreur lors du rechargement des rapports:", err);
               }
             };
             fetchRapports();
           }}
         />
       )}
-       {/* Popup Aperçu */}
+      {/* Popup Aperçu */}
       {selectedRapport && (
         <RapportPreviewModal
           data={selectedRapport}
           onClose={() => setSelectedRapport(null)}
         />
       )}
-      
     </div>
   );
 };

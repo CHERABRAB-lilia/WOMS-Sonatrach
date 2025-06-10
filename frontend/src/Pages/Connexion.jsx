@@ -19,6 +19,11 @@ const Connexion = () => {
       console.log("Login successful", response.data);
       localStorage.setItem("userRole", response.data.role);
       localStorage.setItem("userId", response.data.user_id); // store the user id so we can access it anytime
+      localStorage.setItem("usernom", response.data.nom);
+      localStorage.setItem("userprenom", response.data.prenom);
+
+      console.log("Login successful", response.data);
+
       switch (response.data.role) {
         case "ingenieur":
           navigate("/projet_1");

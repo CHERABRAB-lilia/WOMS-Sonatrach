@@ -8,7 +8,7 @@ import excelIcon from "../Images/Excel.svg";
 import calendarIcon from "../Images/Calendar.svg";
 import Pop_Up_2_Projet from "./Pop_Up_2_Projet";
 
-export default function Pop_Up_1_Projet({ onClose }) {
+export default function Pop_Up_1_Projet({ onClose, onSuccess }) {
   const [startDate, setStartDate] = useState(new Date());
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [fileName, setFileName] = useState("");
@@ -20,6 +20,13 @@ export default function Pop_Up_1_Projet({ onClose }) {
   const [nomProjet, setNomProjet] = useState("");
   const [nomPuit, setNomPuit] = useState("");
   const [lieu, setLieu] = useState("");
+  const [typePuit, setTypePuit] = useState("");
+  const typesPuits = [
+    "Puits vertical",
+    "Puits horizontal",
+    "Puits directionnel",
+    "Puits d'injection",
+  ];
 
   // triggers when we click creer projet
   const handleCreateClick = () => {
@@ -32,12 +39,13 @@ export default function Pop_Up_1_Projet({ onClose }) {
     formData.append("ingenieur_id", currentUserId);
     formData.append("affected_user", selectedIngenieur);
     formData.append("date_projet", startDate.toISOString().split("T")[0]); // format YYYY-MM-DD
-
+    formData.append("type_puit", typePuit);
     axios
       .post("http://127.0.0.1:8000/api/creer-projet/", formData)
       .then((response) => {
         console.log("Projet créé avec succès", response.data);
         setShowSuccessPopup(true);
+        onSuccess();
       })
       .catch((error) => {
         console.error(
@@ -136,6 +144,23 @@ export default function Pop_Up_1_Projet({ onClose }) {
                 />
               </div>
 
+              <div>
+                <label className="block text-sm text-gray-700 font-semibold mb-1">
+                  Type de puits
+                </label>
+                <select
+                  value={typePuit}
+                  onChange={(e) => setTypePuit(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
+                >
+                  <option value="">Sélectionnez un type de puits</option>
+                  {typesPuits.map((type, index) => (
+                    <option key={index} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <label className="block text-sm text-gray-700 font-semibold mb-1">
                   Lieu

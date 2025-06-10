@@ -54,6 +54,8 @@ class ProjetForage(models.Model):
         related_name='projets_assignés'
     )
 
+    type_puit = models.CharField(max_length=100)
+
 
 
 # when we create the project and import the prevision it will be stocked here
@@ -72,13 +74,19 @@ class Operation(models.Model):
     cout_operation_actual = models.DecimalField(max_digits=20, decimal_places=4,default=Decimal('0.00'))
     temps_operation_actual = models.IntegerField(default=0)
     
+class Profondeur(models.Model):
+    projet = models.ForeignKey('ProjetForage', on_delete=models.CASCADE, db_column='PROJET_ID')
+    phase = models.CharField(max_length=50, db_column='PHASE')
+    profondeur_prevue = models.FloatField(db_column='PROFONDEUR_PREVUE')
+    profondeur_reelle = models.FloatField(null=True, blank=True, db_column='PROFONDEUR_REELLE')
+
 
 
 
 class Rapport(models.Model):
     utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, limit_choices_to={'role': 'ingenieur'})
     forage_projet = models.ForeignKey(ProjetForage, on_delete=models.CASCADE) # related to one project
-    date_creation = models.DateField(auto_now_add=True)
+    date_creation = models.DateField()
     phase = models.CharField(max_length=1000)
     operation = models.CharField(max_length=1000)
     profondeur = models.FloatField(null=True, blank=True) #to allow null 
@@ -89,3 +97,19 @@ class Rapport(models.Model):
     solution = models.TextField(blank=True, null=True)
     fichier_excel = models.BinaryField()
 
+
+class Prestataire(models.Model):
+    id_prestataire = models.AutoField(primary_key=True)
+    nom_prestataire = models.CharField(max_length=100)
+    nb_problemes = models.IntegerField(default=0)
+    nb_problemes_resolus = models.IntegerField(default=0)
+    date_creation = models.DateField(auto_now_add=True)
+
+    specialite = models.CharField(max_length=100, null=True, blank=True)
+    localisation = models.CharField(max_length=100, null=True, blank=True)
+    contact_personne = models.CharField(max_length=100, null=True, blank=True)
+    date_collaboration = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'PRESTATAIRE'
+        managed = False  # Ne pas recréer la table depuis Django

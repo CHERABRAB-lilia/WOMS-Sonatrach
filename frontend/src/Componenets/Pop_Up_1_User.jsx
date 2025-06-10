@@ -31,12 +31,23 @@ export default function Pop_Up_1_User({ onClose, onUserAdded }) {
     }
 
     try {
-      await axios.post("http://127.0.0.1:8000/api/add_user/", formData);
-      onUserAdded();
-      setShowSuccessPopup(true); // Affiche le popup de succès
+      const response = await axios.post(
+        "http://127.0.0.1:8000/api/add_user/",
+        formData
+      );
+
+      if (response.data.message) {
+        onUserAdded();
+        setShowSuccessPopup(true);
+      } else {
+        alert("Erreur lors de l'ajout de l'utilisateur.");
+      }
     } catch (error) {
       console.error("Erreur lors de l'ajout :", error);
-      alert("Erreur lors de l'ajout de l'utilisateur.");
+      alert(
+        error.response?.data?.error ||
+          "Erreur lors de l'ajout de l'utilisateur."
+      );
     }
   };
 
@@ -119,9 +130,7 @@ export default function Pop_Up_1_User({ onClose, onUserAdded }) {
         </div>
       </div>
 
-      {showSuccessPopup && (
-        <Pop_Up_2_User onClose={handleCloseSuccessPopup} />
-      )}
+      {showSuccessPopup && <Pop_Up_2_User onClose={handleCloseSuccessPopup} />}
     </>
   );
 }

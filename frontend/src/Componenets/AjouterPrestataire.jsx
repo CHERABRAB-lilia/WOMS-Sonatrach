@@ -1,16 +1,17 @@
 import React, { useState, useEffect } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import axios from 'axios';
 
 
 const AjouterPrestataire = ({ isOpen, onClose, onSubmit }) => {
   const [formData, setFormData] = useState({
-    nom: '',
-    specialite: '',
-    location: '',
-    contact: '',
-    dateDebut: '',
-    nbProblemes: 0,
-    nbProblemesResolus: 0
+   nom_prestataire: '',
+   specialite: '',
+   localisation: '',
+   contact_personne: '',
+   date_collaboration: '',
+   nb_problemes: 0,
+   nb_problemes_resolus: 0
   });
 
   const [errors, setErrors] = useState({});
@@ -31,51 +32,51 @@ const AjouterPrestataire = ({ isOpen, onClose, onSubmit }) => {
   const validateForm = () => {
     const newErrors = {};
     
-    if (!formData.nom.trim()) newErrors.nom = 'Le nom est requis';
+    if (!formData.nom_prestataire.trim()) newErrors.nom_prestataire = 'Le nom est requis';
     if (!formData.specialite.trim()) newErrors.specialite = 'La spécialité est requise';
-    if (!formData.location.trim()) newErrors.location = 'La localisation est requise';
-    if (!formData.contact.trim()) newErrors.contact = 'Le contact est requis';
-    if (!formData.dateDebut) newErrors.dateDebut = 'La date de début est requise';
-    if (formData.nbProblemesResolus > formData.nbProblemes) {
-      newErrors.nbProblemesResolus = 'Ne peut pas dépasser le nombre total de problèmes';
+    if (!formData.localisation.trim()) newErrors.localisation = 'La localisation est requise';
+    if (!formData.contact_personne.trim()) newErrors.contact_personne = 'Le contact est requis';
+    if (!formData.date_collaboration) newErrors.date_collaboration = 'La date de début est requise';
+    if (formData.nb_problemes_resolus > formData.nb_problemes) {
+      newErrors.nb_problemes_resolus = 'Ne peut pas dépasser le nombre total de problèmes';
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    
-    if (validateForm()) {
-      onSubmit({
-        ...formData,
-        id: Date.now() // ID temporaire
-      });
-      
-      // Réinitialiser le formulaire
-      setFormData({
-        nom: '',
-        specialite: '',
-        location: '',
-        contact: '',
-        dateDebut: '',
-        nbProblemes: 0,
-        nbProblemesResolus: 0
-      });
-      setErrors({});
-    }
-  };
+ const handleSubmit = async () => {
+  try {
+    const response = await axios.post('http://127.0.0.1:8000/api/prestataire/new/', {
+     nom_prestataire: formData.nom_prestataire,
+  specialite: formData.specialite,
+  localisation: formData.localisation,
+  contact_personne: formData.contact_personne,
+  date_collaboration: formData.date_collaboration,
+  nb_problemes: formData.nb_problemes,
+  nb_problemes_resolus: formData.nb_problemes_resolus
+    }, {
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    });
+
+    console.log('Prestataire ajouté :', response.data);
+  } catch (error) {
+    console.error('Erreur:', error);
+  }
+};
+
 
   const handleClose = () => {
     setFormData({
-      nom: '',
-      specialite: '',
-      location: '',
-      contact: '',
-      dateDebut: '',
-      nbProblemes: 0,
-      nbProblemesResolus: 0
+     nom_prestataire: '',
+        specialite: '',
+        localisation: '',
+        contact_personne: '',
+        date_collaboration: '',
+        nb_problemes: 0,
+        nb_problemes_resolus: 0
     });
     setErrors({});
     onClose();
@@ -107,15 +108,15 @@ const AjouterPrestataire = ({ isOpen, onClose, onSubmit }) => {
               </label>
               <input
                 type="text"
-                name="nom"
-                value={formData.nom}
+                name="nom_prestataire"
+                value={formData.nom_prestataire}
                 onChange={handleChange}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#EC8C34] ${
-                  errors.nom ? 'border-red-500' : 'border-gray-300'
+                  errors.nom_prestataire ? 'border-red-500' : 'border-gray-300'
                 }`}
                 placeholder="Ex: Entreprise Nationale de Forage"
               />
-              {errors.nom && <p className="text-red-500 text-sm mt-1">{errors.nom}</p>}
+              {errors.nom_prestataire && <p className="text-red-500 text-sm mt-1">{errors.nom_prestataire}</p>}
             </div>
 
             {/* Spécialité */}
@@ -150,11 +151,11 @@ const AjouterPrestataire = ({ isOpen, onClose, onSubmit }) => {
                 Localisation *
               </label>
               <select
-                name="location"
-                value={formData.location}
+                name="localisation"
+                value={formData.localisation}
                 onChange={handleChange}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#EC8C34] ${
-                  errors.location ? 'border-red-500' : 'border-gray-300'
+                  errors.localisation ? 'border-red-500' : 'border-gray-300'
                 }`}
               >
                 <option value="">Sélectionner une wilaya</option>
@@ -179,7 +180,7 @@ const AjouterPrestataire = ({ isOpen, onClose, onSubmit }) => {
                 <option value="Tizi Ouzou">Tizi Ouzou</option>
                 <option value="Hassi Messaoud">Hassi Messaoud</option>
               </select>
-              {errors.location && <p className="text-red-500 text-sm mt-1">{errors.location}</p>}
+              {errors.localisation && <p className="text-red-500 text-sm mt-1">{errors.localisation}</p>}
             </div>
 
             {/* Contact */}
@@ -189,15 +190,15 @@ const AjouterPrestataire = ({ isOpen, onClose, onSubmit }) => {
               </label>
               <input
                 type="text"
-                name="contact"
-                value={formData.contact}
+                name="contact_personne"
+                value={formData.contact_personne}
                 onChange={handleChange}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#EC8C34] ${
-                  errors.contact ? 'border-red-500' : 'border-gray-300'
+                  errors.contact_personne ? 'border-red-500' : 'border-gray-300'
                 }`}
                 placeholder="Ex: Ahmed Benali"
               />
-              {errors.contact && <p className="text-red-500 text-sm mt-1">{errors.contact}</p>}
+              {errors.contact_personne && <p className="text-red-500 text-sm mt-1">{errors.contact_personne}</p>}
             </div>
 
             {/* Date de début */}
@@ -207,14 +208,14 @@ const AjouterPrestataire = ({ isOpen, onClose, onSubmit }) => {
               </label>
               <input
                 type="date"
-                name="dateDebut"
-                value={formData.dateDebut}
+                name="date_collaboration"
+                value={formData.date_collaboration}
                 onChange={handleChange}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#EC8C34] ${
-                  errors.dateDebut ? 'border-red-500' : 'border-gray-300'
+                  errors.date_collaboration ? 'border-red-500' : 'border-gray-300'
                 }`}
               />
-              {errors.dateDebut && <p className="text-red-500 text-sm mt-1">{errors.dateDebut}</p>}
+              {errors.date_collaboration && <p className="text-red-500 text-sm mt-1">{errors.date_collaboration}</p>}
             </div>
 
             {/* Nombre de problèmes */}
@@ -224,8 +225,8 @@ const AjouterPrestataire = ({ isOpen, onClose, onSubmit }) => {
               </label>
               <input
                 type="number"
-                name="nbProblemes"
-                value={formData.nbProblemes}
+                name="nb_problemes"
+                value={formData.nb_problemes}
                 onChange={handleChange}
                 min="0"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#EC8C34]"
@@ -239,16 +240,16 @@ const AjouterPrestataire = ({ isOpen, onClose, onSubmit }) => {
               </label>
               <input
                 type="number"
-                name="nbProblemesResolus"
-                value={formData.nbProblemesResolus}
+                name="nb_problemes_resolus"
+                value={formData.nb_problemes_resolus}
                 onChange={handleChange}
                 min="0"
-                max={formData.nbProblemes}
+                max={formData.nb_problemes}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#EC8C34] ${
-                  errors.nbProblemesResolus ? 'border-red-500' : 'border-gray-300'
+                  errors.nb_problemes_resolus ? 'border-red-500' : 'border-gray-300'
                 }`}
               />
-              {errors.nbProblemesResolus && <p className="text-red-500 text-sm mt-1">{errors.nbProblemesResolus}</p>}
+              {errors.nb_problemes_resolus && <p className="text-red-500 text-sm mt-1">{errors.nb_problemes_resolus}</p>}
             </div>
           </div>
 

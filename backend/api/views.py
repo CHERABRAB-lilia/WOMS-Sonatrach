@@ -1,4 +1,5 @@
 import base64
+import datetime
 import io
 from django.utils import timezone 
 from decimal import Decimal, InvalidOperation
@@ -9,12 +10,17 @@ from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
 import logging
+from django.db.models import Sum
+from django.db.models.functions import TruncDay
 import json
-from .models import Rapport, Utilisateur
+from .models import Profondeur, Rapport, Utilisateur
 import pandas as pd
 import openpyxl
+from decimal import Decimal
+from django.core.mail import send_mail
+from django.conf import settings
+import json
 from django.views.decorators.csrf import csrf_exempt
-from django.contrib.auth.models import User
 import logging
 import json
 from .models import Utilisateur
@@ -31,6 +37,9 @@ from django.http import HttpResponse
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import status
+from collections import defaultdict
+from datetime import date
+from .models import ProjetForage, Operation, Rapport,Prestataire
 
 # Ajoutez cet encodeur JSON personnalisé au début de votre fichier views.py
 class CustomJSONEncoder(json.JSONEncoder):
@@ -82,6 +91,33 @@ def add_user(request):
             )
             user.set_password(password)  # Hash the password
             user.save()
+
+
+# Envoi de l'email
+            subject = "Identifiants d'accès à votre espace Sonatrach"
+            message = f"""
+            Bonjour {prenom} {nom},
+            
+            Votre compte a été créé avec succès sur la plateforme interne de Sonatrach.
+            
+            Voici vos identifiants de connexion:
+            🟠 Adresse email : {email}
+            🟠 Mot de passe: {password}
+            
+            Pour des raisons de sécurité, nous vous invitons à modifier votre mot de passe dès votre première connexion.
+            En cas de besoin, veuillez contacter notre support technique.
+
+            Cordialement,
+            L'équipe Technique de Sonatrach
+            """
+            
+            send_mail(
+                subject,
+                message,
+                settings.DEFAULT_FROM_EMAIL,
+                [email],
+                fail_silently=False,
+            )
 
             return JsonResponse({
                 "message": "Utilisateur créé avec succès",
@@ -516,12 +552,12 @@ def import_excel(request):
         
         # Afficher pour débogage
         print(f"Opération trouvée: '{operation_value}'")
-        
+        date_creation_str = request.POST.get('date_creation')
         # Création de l'objet Rapport avec fichier binaire
         rapport = Rapport(
             utilisateur_id=user_id,
             forage_projet_id=projet_id,
-            date_creation=timezone.now().date(),
+            date_creation = datetime.datetime.strptime(date_creation_str, "%Y-%m-%d").date(),
             phase="",
             operation=operation_value,
             profondeur=profondeur,
@@ -554,6 +590,26 @@ def import_excel(request):
         except Operation.DoesNotExist:
             rapport.save()  # Sauvegarder même si l'opération n'existe pas
 
+
+            
+
+        phase_rapport=rapport.phase
+        phase_search = phase_rapport.strip()
+        phase_search = phase_rapport.strip()
+        profondeur_obj = Profondeur.objects.filter(
+            projet_id=projet_id, 
+            phase__iexact=phase_search).first()
+        print(f"Recherche profondeur avec projet_id={projet_id} (type {type(projet_id)}) et phase='{phase_search}'")
+
+        if profondeur_obj:
+            if rapport.profondeur is not None:
+             if profondeur_obj.profondeur_reelle is None:
+              profondeur_obj.profondeur_reelle = 0.0
+        # Cette ligne doit être indentée au même niveau que le if précédent
+            profondeur_obj.profondeur_reelle += rapport.profondeur
+            profondeur_obj.save()
+
+            
         return JsonResponse({
             "status": "success",
             "rapport_id": rapport.id,
@@ -718,7 +774,6 @@ def get_ingenieurs(request):
     return JsonResponse(data, safe=False)    
 
 
-#creer le projet
 @csrf_exempt
 def creer_projet_avec_prevision(request):
     if request.method == 'POST':
@@ -734,6 +789,7 @@ def creer_projet_avec_prevision(request):
                 'ingenieur_id': request.POST.get('ingenieur_id'),
                 'date_projet': request.POST.get('date_projet'),
                 'affected_user': request.POST.get('affected_user'),
+                'type_puit' : request.POST.get('nom_puit')
             }
             
             for field, value in required_fields.items():
@@ -754,20 +810,21 @@ def creer_projet_avec_prevision(request):
                 created_by_id=required_fields['ingenieur_id'],
                 date_projet=required_fields['date_projet'],
                 affected_user_id=request.POST.get('affected_user'),
+                type_puit = request.POST.get('type_puit')
             )
             print(f"Projet créé - ID: {projet.id}")
+
             # 3. Lecture du fichier Excel et stockage en binaire
             print("\n[3/5] Lecture et stockage du fichier Excel...")
             fichier_excel = request.FILES['fichier_excel']
-            fichier_contenu = fichier_excel.read()  # Lire le contenu binaire
+            fichier_contenu = fichier_excel.read()
             
-            # Création de la prévision avec le fichier binaire
             prevision = Prevision.objects.create(
                 projet=projet,
                 fichier_excel=fichier_contenu,
             )
+
             print("\n[4/5] Traitement du fichier Excel...")
-            # Utiliser BytesIO pour lire le contenu binaire sans fichier temporaire
             excel_bytes = io.BytesIO(fichier_contenu)
             df = pd.read_excel(excel_bytes)
             print("Colonnes détectées:", df.columns.tolist())
@@ -780,25 +837,39 @@ def creer_projet_avec_prevision(request):
                 return JsonResponse({'error': f'Colonnes manquantes: {", ".join(missing_columns)}'}, status=400)
 
             operations = []
+            profondeurs = []
             current_phase = None
             print("\nDétail du traitement ligne par ligne:")
             
             for index, row in df.iterrows():
                 line_debug = f"Ligne {index + 2} - "
                 
-                # Gestion de la phase (cellules fusionnées)
+                # Gestion de la phase
                 if pd.notna(row['Phase']):
                     current_phase = row['Phase']
                     line_debug += f"Phase: '{current_phase}' | "
                 else:
                     line_debug += f"Phase: (vide, on garde '{current_phase}') | "
                 
-                # Vérification des données obligatoires
+                # Extraction profondeur si colonne existe
+                if 'depth' in df.columns and pd.notna(row.get('depth')) and current_phase:
+                    try:
+                        profondeurs.append(
+                            Profondeur(
+                                projet=projet,
+                                phase=current_phase,
+                                profondeur_prevue=float(row['depth'])
+                            )
+                        )
+                        line_debug += f"Depth: {row['depth']} | "
+                    except (ValueError, TypeError):
+                        print(line_debug + "ERREUR: Conversion profondeur échouée")
+
+                # Traitement des opérations
                 if pd.isna(row['Event/activity']):
                     print(line_debug + "IGNORÉ - 'Event/activity' manquant")
                     continue
                     
-                # Vérification spécifique pour le coût NaN
                 if pd.isna(row['Cost']):
                     print(line_debug + "IGNORÉ - 'Cost' est NaN")
                     continue
@@ -810,29 +881,31 @@ def creer_projet_avec_prevision(request):
                     print(line_debug + f"IGNORÉ - Données numériques invalides (Cost: {row['Cost']}, Days: {row['Days']})")
                     continue
                 
-                # Création de l'opération
-                operation = Operation(
-                    prevision=prevision,
-                    nom_operation=str(row['Event/activity']),
-                    phase=current_phase if current_phase else '',
-                    cout_operation_prev=cout,
-                    temps_operation_prev=jours
+                operations.append(
+                    Operation(
+                        prevision=prevision,
+                        nom_operation=str(row['Event/activity']),
+                        phase=current_phase if current_phase else '',
+                        cout_operation_prev=cout,
+                        temps_operation_prev=jours
+                    )
                 )
-                operations.append(operation)
                 
-                line_debug += f"Opération: '{operation.nom_operation}' | Cout: {cout} | Jours: {jours}"
-                print(line_debug)
+                print(line_debug + f"Opération: '{row['Event/activity']}'")
 
-            # 5. Sauvegarde des opérations
-            print(f"\n[5/5] Sauvegarde des {len(operations)} opérations...")
+            # 5. Sauvegarde des données
+            print(f"\n[5/5] Sauvegarde des données...")
             Operation.objects.bulk_create(operations)
+            if profondeurs:
+                Profondeur.objects.bulk_create(profondeurs)
             
             print("\n=== TRAITEMENT RÉUSSI ===")
             return JsonResponse({
                 'message': 'Projet créé avec succès',
                 'projet_id': projet.id,
                 'operations_crees': len(operations),
-                'lignes_ignorees': len(df) - len(operations)  # Ajout du nombre de lignes ignorées
+                'profondeurs_crees': len(profondeurs),
+                'lignes_ignorees': len(df) - len(operations)
             }, status=201)
 
         except Exception as e:
@@ -1134,3 +1207,585 @@ def apercu_rapport(request, rapport_id):
 
     except Rapport.DoesNotExist:
         return Response({"error": "Rapport non trouvé"}, status=status.HTTP_404_NOT_FOUND)
+
+
+@csrf_exempt
+def change_password(request):
+    if request.method != 'POST':
+        return JsonResponse({"status": "error", "message": "Méthode non autorisée"}, status=405)
+    
+    try:
+        data = json.loads(request.body)
+        user_id = data.get('user_id')
+        current_password = data.get('current_password')
+        new_password = data.get('new_password')
+        
+        # Vérifier que tous les champs requis sont présents
+        if not user_id or not current_password or not new_password:
+            return JsonResponse({
+                "status": "error", 
+                "message": "Tous les champs sont obligatoires"
+            }, status=400)
+        
+        # Récupérer l'utilisateur
+        try:
+            user = Utilisateur.objects.get(id=user_id)
+        except Utilisateur.DoesNotExist:
+            return JsonResponse({
+                "status": "error", 
+                "message": "Utilisateur non trouvé"
+            }, status=404)
+        
+        # Vérifier le mot de passe actuel
+        if not user.check_password(current_password):
+            return JsonResponse({
+                "status": "error", 
+                "message": "Mot de passe actuel incorrect"
+            }, status=400)
+        
+        # Mettre à jour le mot de passe
+        user.set_password(new_password)
+        user.save()
+        
+        return JsonResponse({
+            "status": "success",
+            "message": "Mot de passe modifié avec succès"
+        })
+        
+    except json.JSONDecodeError:
+        return JsonResponse({
+            "status": "error", 
+            "message": "Données JSON invalides"
+        }, status=400)
+    except Exception as e:
+        return JsonResponse({
+            "status": "error",
+            "message": f"Une erreur est survenue: {str(e)}"
+        }, status=500)
+
+
+@csrf_exempt
+def get_user(request, user_id):
+    if request.method == 'GET':
+        try:
+            user = Utilisateur.objects.get(id=user_id)
+            return JsonResponse({
+                "id": user.id,
+                "first_name": user.prenom,
+                "last_name": user.nom,
+                "email": user.email,
+                "username": user.email.split('@')[0],  # Utiliser la partie avant @ comme nom d'utilisateur
+                "role": user.role,
+                "profile_image": None  # Vous pouvez ajouter cette fonctionnalité plus tard
+            })
+        except Utilisateur.DoesNotExist:
+            return JsonResponse({"error": "Utilisateur non trouvé"}, status=404)
+    
+    return JsonResponse({"error": "Méthode non autorisée"}, status=405)
+
+
+@csrf_exempt
+def update_user(request, user_id):
+    if request.method == 'PUT':
+        try:
+            data = json.loads(request.body)
+            user = Utilisateur.objects.get(id=user_id)
+            
+            # Update user fields if they exist in the request data
+            if 'nom' in data:
+                user.nom = data['nom']
+            if 'prenom' in data:
+                user.prenom = data['prenom']
+            if 'email' in data:
+                # Check if email already exists for another user
+                if Utilisateur.objects.filter(email=data['email']).exclude(id=user_id).exists():
+                    return JsonResponse({"error": "L'email existe déjà"}, status=400)
+                user.email = data['email']
+            if 'role' in data:
+                user.role = data['role']
+            
+            user.save()
+            
+            return JsonResponse({
+                "message": "Utilisateur mis à jour avec succès",
+                "user": {
+                    "id": user.id,
+                    "nom": user.nom,
+                    "prenom": user.prenom,
+                    "email": user.email,
+                    "role": user.role
+                }
+            })
+        except Utilisateur.DoesNotExist:
+            return JsonResponse({"error": "Utilisateur non trouvé"}, status=404)
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "Données JSON invalides"}, status=400)
+        except Exception as e:
+            return JsonResponse({"error": str(e)}, status=500)
+    
+    return JsonResponse({"error": "Méthode non autorisée"}, status=405)
+
+@csrf_exempt
+def calculer_progression_projet(projet_id):
+    """
+    Calcule la progression du projet basée principalement sur les jours écoulés,
+    en tenant compte des phases du projet et des opérations réalisées.
+    """
+    projet = ProjetForage.objects.get(id=projet_id)
+    prevision = projet.prevision
+    operations = list(Operation.objects.filter(prevision=prevision).order_by('id'))
+    rapports = Rapport.objects.filter(forage_projet=projet).order_by('date_creation', 'jour_actuel')
+
+    def normaliser_phase(phase):
+        phase = phase.strip()
+        if phase.endswith("''"):
+            phase = phase.replace("''", '"')
+        if "1/4" in phase:
+            phase = phase.replace(" 1/4", ".25\"")
+        if "1/2" in phase:
+            phase = phase.replace(" 1/2", ".5\"")
+        if not phase.endswith('"') and not phase.endswith("'"):
+            phase += '"'
+        return phase
+
+    # Récupération des jours effectifs du projet
+    jours_effectifs = len(set(r.jour_actuel for r in rapports if r.jour_actuel))
+    print(f"Jours effectifs travaillés: {jours_effectifs}")
+
+    # Récupération de la durée prévue du projet (en jours)
+    duree_totale_prevue = sum(op.temps_operation_prev for op in operations)
+    print(f"Durée totale prévue: {duree_totale_prevue} jours")
+
+    if duree_totale_prevue == 0:
+        return 0.0, {"26\"": 0.0, "16\"": 0.0, "12.25\"": 0.0, "8.5\"": 0.0}
+
+    # Opérations rapportées et par phase
+    operations_rapportees = list(dict.fromkeys(r.operation for r in rapports if r.operation))
+    print(f"Opérations rapportées: {operations_rapportees}")
+    
+    # Dernière opération rapportée
+    dernier_rapport = rapports.last()
+    derniere_operation = dernier_rapport.operation if dernier_rapport else None
+    print(f"Dernière opération: {derniere_operation}")
+
+    # Regrouper les opérations par phase
+    operations_par_phase = defaultdict(list)
+    for op in operations:
+        phase_normalisee = normaliser_phase(op.phase)
+        operations_par_phase[phase_normalisee].append(op)
+    
+    # Calculer le temps prévu par phase
+    phases_fixes = ['26"', '16"', '12.25"', '8.5"']
+    temps_prevu_par_phase = {phase: sum(op.temps_operation_prev for op in operations_par_phase.get(phase, [])) 
+                           for phase in phases_fixes}
+    print(f"Temps prévu par phase: {temps_prevu_par_phase}")
+
+    # Récupérer les rapports par opération et par phase
+    rapports_par_operation = {}
+    for op_name in operations_rapportees:
+        rapports_par_operation[op_name] = [r for r in rapports if r.operation == op_name]
+    
+    # Déterminer la phase actuelle
+    phase_actuelle = None
+    if derniere_operation:
+        for op in operations:
+            if op.nom_operation == derniere_operation:
+                phase_actuelle = normaliser_phase(op.phase)
+                break
+    
+    print(f"Phase actuelle: {phase_actuelle}")
+
+    # Calculer les jours réels par phase
+    jours_par_phase = {phase: 0 for phase in phases_fixes}
+    
+    for op_name, rapports_op in rapports_par_operation.items():
+        # Trouver la phase de cette opération
+        phase_op = None
+        for op in operations:
+            if op.nom_operation == op_name:
+                phase_op = normaliser_phase(op.phase)
+                break
+        
+        if phase_op in phases_fixes:
+            # Compter les jours uniques pour cette opération
+            jours_uniques = len(set(r.jour_actuel for r in rapports_op if r.jour_actuel))
+            jours_par_phase[phase_op] += jours_uniques
+    
+    print(f"Jours réels par phase: {jours_par_phase}")
+
+    # Calculer la progression par phase
+    progression_par_phase = {}
+    progression_totale = 0.0
+    
+    for i, phase in enumerate(phases_fixes):
+        temps_prevu = temps_prevu_par_phase.get(phase, 0)
+        jours_reels = jours_par_phase.get(phase, 0)
+        
+        if temps_prevu == 0:
+            # Si aucun temps prévu, vérifier si des phases ultérieures sont commencées
+            if any(jours_par_phase.get(phases_fixes[j], 0) > 0 for j in range(i+1, len(phases_fixes))):
+                progression_phase = 25.0  # Phase considérée terminée
+            else:
+                progression_phase = 0.0
+        else:
+            # Calcul basé sur les jours
+            progression_brute = min(jours_reels / temps_prevu, 1.0)
+            
+            # Règles d'ajustement
+            if any(jours_par_phase.get(phases_fixes[j], 0) > 0 for j in range(i+1, len(phases_fixes))):
+                # Si une phase ultérieure a commencé, cette phase est considérée terminée
+                progression_phase = 25.0
+            elif i > 0 and progression_par_phase.get(phases_fixes[i-1], 0) < 25.0:
+                # Si la phase précédente n'est pas terminée, limiter la progression
+                progression_phase = min(progression_brute * 25.0, 
+                                      progression_par_phase.get(phases_fixes[i-1], 0) * 0.8)
+            else:
+                progression_phase = progression_brute * 25.0
+            
+            # Bonus pour les phases qui ont dépassé le temps prévu mais qui ont des opérations suivantes
+            if jours_reels > temps_prevu and phase != phases_fixes[-1] and jours_par_phase.get(phases_fixes[i+1], 0) > 0:
+                # La phase est terminée car la suivante a commencé
+                progression_phase = 25.0
+        
+        progression_par_phase[phase] = round(progression_phase, 2)
+        progression_totale += progression_phase
+    
+    # Ajustement final : progression ne peut pas dépasser la proportion de jours écoulés plus une marge
+    progression_temps = min(jours_effectifs / max(duree_totale_prevue, 1) * 100, 100)
+    marge_progression = 15  # Marge de 15% pour permettre d'avancer plus vite que prévu
+    
+    if progression_totale > progression_temps + marge_progression:
+        facteur_ajustement = (progression_temps + marge_progression) / progression_totale
+        for phase in progression_par_phase:
+            progression_par_phase[phase] = round(progression_par_phase[phase] * facteur_ajustement, 2)
+        progression_totale = round(progression_totale * facteur_ajustement, 2)
+    
+    # Garantir que la progression totale ne dépasse pas 100%
+    progression_totale = min(round(progression_totale, 2), 100.0)
+    
+    print("===== Résultat de la progression du projet =====")
+    print("Projet ID:", projet_id)
+    print("Jours effectifs / Durée prévue:", jours_effectifs, "/", duree_totale_prevue)
+    print("Progression totale:", progression_totale, "%")
+    print("Progression par phase:", progression_par_phase)
+    print("===============================================")
+
+    return progression_totale, progression_par_phase
+
+
+
+@api_view(['GET'])
+def get_progression_totale(request, projet_id):
+    try:
+        progression_totale, _ = calculer_progression_projet(projet_id)
+        return Response({"projet_id": projet_id, "progression_totale": progression_totale})
+    except ProjetForage.DoesNotExist:
+        return Response({"error": "Projet non trouvé"}, status=404)
+
+
+
+from collections import defaultdict
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+@api_view(['GET']) 
+def get_project_details(request, projet_id):
+    try:
+        projet = ProjetForage.objects.get(id=projet_id)
+        prevision = projet.prevision
+        operations = Operation.objects.filter(prevision=prevision)
+        
+        # Get depths for this project
+        profondeurs = Profondeur.objects.filter(projet=projet)
+        profondeurs_dict = {p.phase: {'prevue': p.profondeur_prevue, 'reelle': p.profondeur_reelle} 
+                           for p in profondeurs}
+
+        progression_totale, progression_par_phase = calculer_progression_projet(projet_id)
+
+        def normaliser_phase(phase):
+            phase = phase.strip()
+            if phase.endswith("''"):
+                phase = phase.replace("''", '"')
+            if "1/4" in phase:
+                phase = phase.replace(" 1/4", ".25\"")
+            if "1/2" in phase:
+                phase = phase.replace(" 1/2", ".5\"")
+            if not phase.endswith('"') and not phase.endswith("'"):
+                phase = phase + '"'
+            return phase
+
+        operations_par_phase = defaultdict(list)
+        for op in operations:
+            phase_normalisee = normaliser_phase(op.phase)
+            operations_par_phase[phase_normalisee].append(op)
+
+        phases_fixes_bdd = ['26\'\'', '16\'\'', '12.25', '8.5']
+        phases_normalisees = [normaliser_phase(phase) for phase in phases_fixes_bdd]
+        
+        phase_display_names = {
+            '26"': 'Phase 26"', 
+            '16"': 'Phase 16"', 
+            '12.25"': 'Phase 12" 1/4', 
+            '8.5"': 'Phase 8" 1/2'
+        }
+
+        phases_data = []
+        for idx, phase_normalisee in enumerate(phases_normalisees):
+            ops = operations_par_phase.get(phase_normalisee, [])
+
+            # Coûts planifiés = somme des cout_operation_prev
+            montant_plan = sum(op.cout_operation_prev or 0 for op in ops)
+            # Coûts actuels = somme des cout_operation_actual
+            montant_actual = sum(op.cout_operation_actual or 0 for op in ops)
+
+            # Durées planifiées = somme des temps_operation_prev
+            duree_plan = sum(op.temps_operation_prev or 0 for op in ops)
+            # Durées actuelles = somme des temps_operation_actual
+            duree_actual = sum(op.temps_operation_actual or 0 for op in ops)
+
+            # Get depth information for this phase
+            # First, find the matching key in profondeurs_dict by normalizing phase names
+            profondeur_key = None
+            for key in profondeurs_dict.keys():
+                if normaliser_phase(key) == phase_normalisee:
+                    profondeur_key = key
+                    break
+            
+            # Default values
+            profondeur_prevue = 0
+            profondeur_reelle = None
+            
+            # If we found a matching phase in the profondeurs data
+            if profondeur_key:
+                profondeur_prevue = profondeurs_dict[profondeur_key]['prevue']
+                profondeur_reelle = profondeurs_dict[profondeur_key]['reelle']
+    
+            progress_raw = progression_par_phase.get(phase_normalisee, 0.0)
+            progress_on_100 = progress_raw * 4 if progress_raw > 0 else 0.0
+            progress_on_100 = min(progress_on_100, 100.0)
+
+            phases_data.append({
+                "name": phase_display_names.get(phase_normalisee, f"Phase {phase_normalisee}"),
+                "number": idx + 1,
+                "montant": f"{montant_actual} DA",
+                "progress": progress_on_100,
+                "cost": float(montant_actual),
+                "planCost": float(montant_plan),
+                "actualCost": float(montant_actual),
+                "planDuration": duree_plan,
+                "actualDuration": duree_actual,
+                "plannedDepth": profondeur_prevue,
+                "actualDepth": profondeur_reelle,
+            })
+
+        cost_history = [
+            {"month": m, "cost": float(i * 5000)} for i, m in enumerate([
+                "Jan", "Fév", "Mar", "Avr", "Mai", "Juin",
+                "Juil", "Août", "Sep", "Oct", "Nov", "Déc"
+            ])
+        ]
+
+        return Response({
+            "id": projet.id,
+            "title": projet.nom_projet,
+            "description": f"Puit : {projet.nom_puit}, Lieu : {projet.lieu}",
+            "status": projet.status,
+            "progression_totale": progression_totale,
+            "phases": phases_data,
+            "costHistory": cost_history,         
+            "date": projet.date_projet
+        })
+
+    except ProjetForage.DoesNotExist:
+        return Response({"error": "Projet non trouvé"}, status=404)
+    except Exception as e:
+        print(f"Erreur dans get_project_details: {str(e)}")
+        return Response({"error": f"Une erreur est survenue: {str(e)}"}, status=500)
+    
+
+
+
+
+    
+def get_daily_costs(request):
+    # Récupérer le paramètre de période (mois-année) depuis la requête
+    period = request.GET.get('period', None)
+    projet_id = request.GET.get('projet_id', None)
+    
+    try:
+        if period:
+            year, month = map(int, period.split('-'))
+            start_date = datetime.date(year, month, 1)
+            
+            # Déterminer le dernier jour du mois
+            if month == 12:
+                end_date = datetime.date(year + 1, 1, 1) - datetime.timedelta(days=1)
+            else:
+                end_date = datetime.date(year, month + 1, 1) - datetime.timedelta(days=1)
+        else:
+            # Par défaut, utiliser le mois courant
+            today = datetime.date.today()
+            
+            start_date = datetime.date(today.year, today.month, 1)
+            if today.month == 12:
+                end_date = datetime.date(today.year + 1, 1, 1) - datetime.timedelta(days=1)
+            else:
+                end_date = datetime.date(today.year, today.month + 1, 1) - datetime.timedelta(days=1)
+        
+        # Base query
+        query = Rapport.objects.filter(date_creation__gte=start_date, date_creation__lte=end_date)
+        
+        # Filtrer par projet si spécifié
+        if projet_id:
+            query = query.filter(forage_projet_id=projet_id)
+        
+        # Agréger les coûts par jour
+        daily_costs = query.annotate(
+            day=TruncDay('date_creation')
+        ).values('day').annotate(
+            total_cost=Sum('cout')
+        ).order_by('day')
+        
+        # Calculer le coût total du mois
+        total_month_cost = query.aggregate(Sum('cout'))['cout__sum'] or 0
+        
+        # Formater les données pour le frontend
+        formatted_data = []
+        for entry in daily_costs:
+            formatted_data.append({
+                'day': entry['day'].day,  # Jour du mois (nombre)
+                'date': entry['day'].strftime('%Y-%m-%d'),  # Date complète
+                'cost': float(entry['total_cost'])  # Conversion Decimal en float pour JSON
+            })
+        
+        # Obtenir la liste des périodes disponibles (mois avec des rapports)
+        available_periods = Rapport.objects.dates('date_creation', 'month', order='DESC')
+        periods_list = []
+        for date in available_periods:
+            period_value = f"{date.year}-{date.month}"
+            period_label = date.strftime('%B %Y')
+            periods_list.append({
+                'value': period_value,
+                'label': period_label
+            })
+
+            
+        
+        return JsonResponse({
+            'success': True,
+            'data': formatted_data,
+            'totalMonthCost': float(total_month_cost),
+            'availablePeriods': periods_list
+        })
+    
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'error': str(e)
+        }, status=400)
+    
+
+
+def get_phase_costs(request, projet_id):
+    try:
+        # Récupérer la prévision du projet
+        prevision = Prevision.objects.get(projet_id=projet_id)
+        
+        # Agrégation des coûts par phase
+        operations = Operation.objects.filter(prevision=prevision)
+        
+        # Calcul des coûts réels par phase
+        phase_costs_actual = operations.values('phase').annotate(
+            total_actual=Sum('cout_operation_actual')
+        ).order_by('phase')
+        
+        # Calcul des coûts prévus par phase (optionnel)
+        phase_costs_prev = operations.values('phase').annotate(
+            total_prev=Sum('cout_operation_prev')
+        ).order_by('phase')
+        
+        # Calcul du coût total réel
+        total_actual = sum(item['total_actual'] for item in phase_costs_actual)
+        
+        # Préparation des données pour le frontend
+        data = []
+        for phase in phase_costs_actual:
+            phase_name = phase['phase']
+            actual_cost = phase['total_actual']
+            
+            # Trouver le coût prévu correspondant (optionnel)
+            prev_cost = next(
+                (item['total_prev'] for item in phase_costs_prev 
+                 if item['phase'] == phase_name), 
+                Decimal('0.00')
+            )
+            
+            data.append({
+                'phase': phase_name,
+                'actual_cost': float(actual_cost),
+                'prev_cost': float(prev_cost),
+                'percentage': float((actual_cost / total_actual) * 100) if total_actual > 0 else 0
+            })
+        
+        response_data = {
+            'success': True,
+            'data': data,
+            'total_actual': float(total_actual),
+            'total_prev': float(sum(item['total_prev'] for item in phase_costs_prev)),
+        }
+        
+        return JsonResponse(response_data)
+        
+    except Prevision.DoesNotExist:
+        return JsonResponse({
+            'success': False,
+            'error': 'Aucune prévision trouvée pour ce projet'
+        }, status=404)
+    
+
+#get prestataire
+@csrf_exempt
+
+
+def liste_prestataires(request):
+    prestataires = Prestataire.objects.all()
+
+    data = []
+    for p in prestataires:
+        data.append({
+            'id': p.id_prestataire,
+            'nom': p.nom_prestataire,
+            'specialite': p.specialite,
+            'localisation': p.localisation,
+            'contact': p.contact_personne,
+            'date_collaboration': p.date_collaboration.strftime('%Y-%m-%d') if p.date_collaboration else None,
+            'nb_problemes': p.nb_problemes,
+            'nb_problemes_resolus': p.nb_problemes_resolus,
+            'date_creation': p.date_creation.strftime('%Y-%m-%d') if p.date_creation else None
+        })
+
+    return JsonResponse(data, safe=False)
+
+
+
+#creer un prestataire
+@api_view(['POST'])
+@csrf_exempt
+def ajouter_prestataire(request):
+    print("DATA REÇUE:", request.data)
+
+    try:
+        prestataire = Prestataire.objects.create(
+            nom_prestataire=request.data.get("nom_prestataire", ""),
+            specialite=request.data.get("specialite", ""),
+            localisation=request.data.get("localisation", ""),
+            contact_personne=request.data.get("contact_personne", ""),
+            date_collaboration=request.data.get("date_collaboration"),  # doit être "YYYY-MM-DD"
+            nb_problemes=request.data.get("nb_problemes", 0),
+            nb_problemes_resolus=request.data.get("nb_problemes_resolus", 0),
+        )
+        print("Prestataire créé:", prestataire)
+        return Response({"message": "Ajout réussi"}, status=201)
+    except Exception as e:
+        print("Erreur serveur:", e)
+        return Response({"error": str(e)}, status=500)
