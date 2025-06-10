@@ -10,6 +10,7 @@ export default function Pop_Up_1_Rapport({ onClose }) {
   const [fileName, setFileName] = useState("");
   const [problem, setProblem] = useState("");
   const [solution, setSolution] = useState("");
+  const [prestataire, setPrestataire] = useState(""); // Nouveau state pour le prestataire
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
   const [currentProject, setCurrentProject] = useState(null); // Add project state
@@ -17,6 +18,18 @@ export default function Pop_Up_1_Rapport({ onClose }) {
   const fileInputRef = useRef(null);
   const location = useLocation();
   const projectId = location.state?.projectId;
+
+  // Liste des prestataires
+  const prestataires = [
+    "ENTP",
+    "WEATHERFORD",
+    "NOS",
+    "MSP",
+    "DRILEX",
+    "SCHLUMBERGER",
+    "MARAR",
+    "NAZAR"
+  ];
 
   // Get the current user and project
   useEffect(() => {
@@ -72,6 +85,7 @@ export default function Pop_Up_1_Rapport({ onClose }) {
       formData.append("projet_id", currentProject.id);
       formData.append("probleme", problem);
       formData.append("solution", solution);
+      formData.append("prestataire", prestataire); // Ajouter le prestataire aux données
 
       const response = await axios.post(
         "http://localhost:8000/api/import-excel/",
@@ -139,7 +153,7 @@ export default function Pop_Up_1_Rapport({ onClose }) {
               <div className="text-red-500 text-sm mb-4">{importStatus}</div>
             )}
 
-            {/* Inputs Problème et Solution */}
+            {/* Inputs Problème, Solution et Prestataire */}
             <div className="space-y-4">
               <div>
                 <label className="block text-sm text-gray-700 font-semibold mb-1">
@@ -165,6 +179,25 @@ export default function Pop_Up_1_Rapport({ onClose }) {
                   placeholder="Entrez la solution"
                   className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400"
                 />
+              </div>
+
+              {/* Nouveau champ pour le prestataire */}
+              <div>
+                <label className="block text-sm text-gray-700 font-semibold mb-1">
+                  Prestataire responsable
+                </label>
+                <select
+                  value={prestataire}
+                  onChange={(e) => setPrestataire(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-orange-400 bg-white"
+                >
+                  <option value="">Sélectionnez un prestataire</option>
+                  {prestataires.map((prestataireOption, index) => (
+                    <option key={index} value={prestataireOption}>
+                      {prestataireOption}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
