@@ -1348,15 +1348,22 @@ def calculer_progression_projet(projet_id):
             phase += '"'
         return phase
 
+    # Check if project is completed
+    projet_termine = getattr(projet, 'status', None) == 'termine' or getattr(projet, 'statut', None) == 'Terminé'
+    
     # Récupération des jours effectifs du projet
     jours_effectifs = len(set(r.jour_actuel for r in rapports if r.jour_actuel))
     print(f"Jours effectifs travaillés: {jours_effectifs}")
+    print(f"Projet terminé: {projet_termine}")
 
     # Récupération de la durée prévue du projet (en jours)
     duree_totale_prevue = sum(op.temps_operation_prev for op in operations)
     print(f"Durée totale prévue: {duree_totale_prevue} jours")
 
     if duree_totale_prevue == 0:
+        # If project is completed, return 100% even with no planned duration
+        if projet_termine:
+            return 100.0, {"26\"": 25.0, "16\"": 25.0, "12.25\"": 25.0, "8.5\"": 25.0}
         return 0.0, {"26\"": 0.0, "16\"": 0.0, "12.25\"": 0.0, "8.5\"": 0.0}
 
     # Opérations rapportées et par phase
@@ -1413,6 +1420,20 @@ def calculer_progression_projet(projet_id):
     
     print(f"Jours réels par phase: {jours_par_phase}")
 
+    # If project is completed, return 100% with all phases completed
+    if projet_termine:
+        progression_par_phase = {phase: 25.0 for phase in phases_fixes}
+        progression_totale = 100.0
+        
+        print("===== Résultat de la progression du projet (TERMINÉ) =====")
+        print("Projet ID:", projet_id)
+        print("Jours effectifs / Durée prévue:", jours_effectifs, "/", duree_totale_prevue)
+        print("Progression totale:", progression_totale, "%")
+        print("Progression par phase:", progression_par_phase)
+        print("=========================================================")
+        
+        return progression_totale, progression_par_phase
+
     # Calculer la progression par phase
     progression_par_phase = {}
     progression_totale = 0.0
@@ -1420,6 +1441,7 @@ def calculer_progression_projet(projet_id):
     for i, phase in enumerate(phases_fixes):
         temps_prevu = temps_prevu_par_phase.get(phase, 0)
         jours_reels = jours_par_phase.get(phase, 0)
+        is_derniere_phase = (i == len(phases_fixes) - 1)  # Phase 8.5" est la dernière
         
         if temps_prevu == 0:
             # Si aucun temps prévu, vérifier si des phases ultérieures sont commencées
@@ -1447,6 +1469,10 @@ def calculer_progression_projet(projet_id):
                 # La phase est terminée car la suivante a commencé
                 progression_phase = 25.0
         
+        # Limiter la dernière phase à maximum 24.99% si le projet n'est pas terminé
+        if is_derniere_phase and not projet_termine:
+            progression_phase = min(progression_phase, 24.99)
+        
         progression_par_phase[phase] = round(progression_phase, 2)
         progression_totale += progression_phase
     
@@ -1460,8 +1486,12 @@ def calculer_progression_projet(projet_id):
             progression_par_phase[phase] = round(progression_par_phase[phase] * facteur_ajustement, 2)
         progression_totale = round(progression_totale * facteur_ajustement, 2)
     
-    # Garantir que la progression totale ne dépasse pas 100%
-    progression_totale = min(round(progression_totale, 2), 100.0)
+    # Garantir que la progression totale ne dépasse pas 100% et reste sous 100% si non terminé
+    if not projet_termine:
+        # Limiter la progression totale à maximum 99.99% si le projet n'est pas terminé
+        progression_totale = min(round(progression_totale, 2), 99.99)
+    else:
+        progression_totale = min(round(progression_totale, 2), 100.0)
     
     print("===== Résultat de la progression du projet =====")
     print("Projet ID:", projet_id)
@@ -1471,8 +1501,6 @@ def calculer_progression_projet(projet_id):
     print("===============================================")
 
     return progression_totale, progression_par_phase
-
-
 
 @api_view(['GET'])
 def get_progression_totale(request, projet_id):
