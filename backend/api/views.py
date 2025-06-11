@@ -556,6 +556,14 @@ def import_excel(request):
         # Afficher pour débogage
         print(f"Opération trouvée: '{operation_value}'")
         date_creation_str = request.POST.get('date_creation')
+        prestataire_instance = None
+        if prestataire_id:
+            try:
+                prestataire_instance = Prestataire.objects.get(id_prestataire=int(prestataire_id))
+            except (ValueError, Prestataire.DoesNotExist):
+                   return JsonResponse({"error": "Prestataire non trouvé ou ID invalide."}, status=400)
+            else:
+                prestataire_instance = None  # Ou gérer comme optionnel selon ton modèle
         # Création de l'objet Rapport avec fichier binaire
         rapport = Rapport(
             utilisateur_id=user_id,
@@ -569,7 +577,8 @@ def import_excel(request):
             jour_planifie=jour_planifie,
             probleme=probleme,
             solution=solution,
-            fichier_excel=excel_file.read()  # Stocké comme binaire
+            fichier_excel=excel_file.read(),  # Stocké comme binaire
+            prestataire=prestataire_instance
         )
         rapport.save()
         
@@ -643,7 +652,74 @@ def increment_nb_probleme(prestataire_id):
     except Prestataire.DoesNotExist:
         return False
 
+@csrf_exempt
+@api_view(['POST'])
+def increment_nb_resolution(request, prestataire_id):
+    try:
+        prestataire = Prestataire.objects.get(id_prestataire=prestataire_id)
+        prestataire.nb_problemes_resolus += 1
+        prestataire.save()
+        return Response({"success": True})
+    except Prestataire.DoesNotExist:
+        return Response({"success": False, "error": "Prestataire introuvable."}, status=404)
 
+from .models import Rapport
+
+@csrf_exempt
+@api_view(['GET'])
+def check_last_problem(request, projet_id):
+    """
+    Vérifie si l'avant-dernier rapport du projet a un problème non résolu
+    (pas le rapport qui vient d'être uploadé aujourd'hui)
+    """
+    try:
+        # Vérifier que le projet existe
+        projet = get_object_or_404(ProjetForage, id=projet_id)
+        
+        # Récupérer tous les rapports du projet ordonnés par date (plus récent en premier)
+        rapports = Rapport.objects.filter(
+            forage_projet=projet
+        ).order_by('-date_creation', '-id')
+        
+        # Si moins de 2 rapports existent
+        if rapports.count() < 2:
+            return JsonResponse({
+                'has_unresolved_problem': False,
+                'message': 'Pas assez de rapports pour vérifier un problème précédent'
+            })
+        
+        # Récupérer l'avant-dernier rapport (index 1)
+        previous_rapport = rapports[1]
+        
+        # Vérifier si l'avant-dernier rapport a un problème
+        has_problem = bool(previous_rapport.probleme and previous_rapport.probleme.strip())
+        
+        # Si pas de problème dans le rapport précédent
+        if not has_problem:
+            return JsonResponse({
+                'has_unresolved_problem': False,
+                'message': 'Aucun problème dans le rapport précédent'
+            })
+        
+        # Si il y a un problème, on considère qu'il faut demander s'il est résolu
+        # (peu importe s'il y a une solution écrite ou pas, car c'est juste une proposition)
+        return JsonResponse({
+            'has_unresolved_problem': True,
+            'last_rapport_id': previous_rapport.id,
+            'probleme': previous_rapport.probleme,
+            'solution': previous_rapport.solution,
+            'date_creation': previous_rapport.date_creation.isoformat(),
+            'rapport_count': rapports.count(),
+            'prestataire_id': previous_rapport.prestataire.id_prestataire if previous_rapport.prestataire else None,
+            'prestataire_nom': previous_rapport.prestataire.nom_prestataire if previous_rapport.prestataire else None,
+            'message': f'Vérification du rapport du {previous_rapport.date_creation}'
+        })
+        
+    except Exception as e:
+        return JsonResponse({
+            'error': str(e),
+            'has_unresolved_problem': False
+        }, status=500)
 
 
 
@@ -1785,8 +1861,6 @@ def get_phase_costs(request, projet_id):
 
 #get prestataire
 @csrf_exempt
-
-
 def liste_prestataires(request):
     prestataires = Prestataire.objects.all()
 

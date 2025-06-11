@@ -83,19 +83,6 @@ class Profondeur(models.Model):
 
 
 
-class Rapport(models.Model):
-    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, limit_choices_to={'role': 'ingenieur'})
-    forage_projet = models.ForeignKey(ProjetForage, on_delete=models.CASCADE) # related to one project
-    date_creation = models.DateField()
-    phase = models.CharField(max_length=1000)
-    operation = models.CharField(max_length=1000)
-    profondeur = models.FloatField(null=True, blank=True) #to allow null 
-    cout = models.DecimalField(max_digits=12, decimal_places=2)
-    jour_actuel = models.IntegerField()
-    jour_planifie = models.IntegerField()
-    probleme = models.TextField(blank=True, null=True) #to allow null 
-    solution = models.TextField(blank=True, null=True)
-    fichier_excel = models.BinaryField()
 
 
 class Prestataire(models.Model):
@@ -113,3 +100,17 @@ class Prestataire(models.Model):
     class Meta:
         db_table = 'PRESTATAIRE'
         managed = False  # Ne pas recréer la table depuis Django
+class Rapport(models.Model):
+    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, limit_choices_to={'role': 'ingenieur'})
+    forage_projet = models.ForeignKey(ProjetForage, on_delete=models.CASCADE) # related to one project
+    date_creation = models.DateField()
+    phase = models.CharField(max_length=1000)
+    operation = models.CharField(max_length=1000)
+    profondeur = models.FloatField(null=True, blank=True) #to allow null 
+    cout = models.DecimalField(max_digits=12, decimal_places=2)
+    jour_actuel = models.IntegerField()
+    jour_planifie = models.IntegerField()
+    probleme = models.TextField(blank=True, null=True) #to allow null 
+    solution = models.TextField(blank=True, null=True)
+    fichier_excel = models.BinaryField()
+    prestataire = models.ForeignKey(Prestataire, on_delete=models.SET_NULL, null=True, blank=True)  # 🔗 Lien ajouté

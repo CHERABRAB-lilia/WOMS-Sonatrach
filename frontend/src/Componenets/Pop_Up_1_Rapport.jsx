@@ -268,7 +268,9 @@ const fetchPrestataires = async () => {
           </div>
         </div>
       ) : (
-        <Pop_Up_2_Rapport onClose={onClose} />
+        <Pop_Up_2_Rapport onClose={onClose} 
+          projetId={projectId}
+         />
       )}
     </div>
   );

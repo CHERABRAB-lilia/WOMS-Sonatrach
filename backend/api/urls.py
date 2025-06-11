@@ -32,5 +32,7 @@ urlpatterns = [
     path('api/projet/<int:projet_id>/phase-costs/', views.get_phase_costs, name='phase_costs'),
     path('api/prestataires/',views.liste_prestataires, name='liste_prestataire'),
     path('api/prestataire/new/',views.ajouter_prestataire, name='new_prestataire'),
+    path('api/check_last_problem/<int:projet_id>', views.check_last_problem, name='check_last_problem_resolved'),
+    path('api/resolut/<int:prestataire_id>/', views.increment_nb_resolution, name='increment_nb_resolution'),
 
 ]
