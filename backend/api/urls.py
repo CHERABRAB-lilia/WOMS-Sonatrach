@@ -35,4 +35,8 @@ urlpatterns = [
     path('api/check_last_problem/<int:projet_id>', views.check_last_problem, name='check_last_problem_resolved'),
     path('api/resolut/<int:prestataire_id>/', views.increment_nb_resolution, name='increment_nb_resolution'),
 
+    # Corriger ces lignes en ajoutant le préfixe 'api/'
+    path('api/notifications/', views.get_notifications, name='get_notifications'),
+    path('api/notifications/unread-count/', views.get_unread_notifications_count, name='get_unread_notifications_count'),
+    path('api/notifications/<int:notification_id>/read/', views.mark_notification_read, name='mark_notification_read'),
 ]

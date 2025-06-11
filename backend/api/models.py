@@ -114,3 +114,24 @@ class Rapport(models.Model):
     solution = models.TextField(blank=True, null=True)
     fichier_excel = models.BinaryField()
     prestataire = models.ForeignKey(Prestataire, on_delete=models.SET_NULL, null=True, blank=True)  # 🔗 Lien ajouté
+
+
+class Notification(models.Model):
+    TYPES = (
+        ('projet_assigne', 'Projet assigné'),
+        ('rapport_soumis', 'Rapport soumis'),
+        ('commentaire', 'Nouveau commentaire')
+    )
+    
+    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name='notifications')
+    type = models.CharField(max_length=50, choices=TYPES)
+    message = models.TextField()
+    date_creation = models.DateTimeField(auto_now_add=True)
+    lu = models.BooleanField(default=False)
+    
+    class Meta:
+        ordering = ['-date_creation']
+        db_table ='NOTIFICATION'
+    def __str__(self):
+        return f"{self.type} - {self.utilisateur.email} - {self.date_creation.strftime('%d/%m/%Y %H:%M')}"
+

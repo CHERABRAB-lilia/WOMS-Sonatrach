@@ -25,10 +25,7 @@ export default function ListProjets1() {
 
     setCurrentUser(userData);
   }, []);
-
-  // Fetch projects data
-  useEffect(() => {
-    const fetchProjets = async () => {
+ const fetchProjets = async () => {
       try {
         const userId = localStorage.getItem("userId");
         if (!userId) {
@@ -56,8 +53,9 @@ export default function ListProjets1() {
         setLoading(false);
       }
     };
-
-    fetchProjets();
+  // Fetch projects data
+  useEffect(() => {
+   fetchProjets();
   }, []);
 
   const handleProjetClick = (projet) => {
@@ -139,7 +137,15 @@ export default function ListProjets1() {
 
   return (
     <div className="p-6 bg-white max-w-6xl mx-auto relative">
-      {showPopup && <PopUp1Projet onClose={() => setShowPopup(false)} />}
+    {showPopup && (
+  <PopUp1Projet
+    onClose={() => setShowPopup(false)}
+    onSuccess={() => {
+      fetchProjets(); // recharge les projets après succès
+    }}
+  />
+)}
+
       
       <div className="mb-4">
         <h1 className="text-2xl font-bold text-gray-800">Projets</h1>

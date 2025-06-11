@@ -39,7 +39,8 @@ from rest_framework.response import Response
 from rest_framework import status
 from collections import defaultdict
 from datetime import date
-from .models import ProjetForage, Operation, Rapport,Prestataire
+from .models import ProjetForage, Operation, Rapport,Prestataire,Notification
+
 
 # Ajoutez cet encodeur JSON personnalisé au début de votre fichier views.py
 class CustomJSONEncoder(json.JSONEncoder):
@@ -723,135 +724,6 @@ def check_last_problem(request, projet_id):
 
 
 
-# creer le rapport dans la base de données
-# @csrf_exempt
-'''
-def creer_rapport(request):
-    if request.method != 'POST':
-        return JsonResponse({"error": "Method not allowed"}, status=405)
-        
-    try:
-        # Récupération des données du formulaire
-        fichier_excel = request.FILES.get('fichier_excel')
-        probleme = request.POST.get('probleme', '')
-        solution = request.POST.get('solution', '')
-        projet_id = request.POST.get('projet_id')
-        utilisateur_id = request.POST.get('utilisateur_id')
-        
-        # Validation des données requises
-        if not all([fichier_excel, projet_id, utilisateur_id]):
-            return JsonResponse({"error": "Données manquantes"}, status=400)
-        
-        # Extraction des données Excel
-        wb = openpyxl.load_workbook(fichier_excel)
-        sheet = wb.active
-        
-        target_fields = {
-            "Depth @ 24h :": None,
-            "Planned Day :": None,
-            "Actual Day :": None,
-            "PLANNED OPERATIONS:": None,
-            "Daily Cost:": None
-        }
-        
-        # Recherche des valeurs dans le fichier Excel
-        for row in sheet.iter_rows(values_only=True):
-            row_text = "|".join(str(cell).strip() for cell in row if cell is not None)
-            
-            for field in target_fields:
-                if field in row_text:
-                    remaining_text = row_text[row_text.index(field) + len(field):]
-                    if "|" in remaining_text:
-                        value = remaining_text.split("|")[1].strip()
-                        if value:
-                            target_fields[field] = value
-        
-        # Création du rapport
-        rapport = Rapport.objects.create(
-            utilisateur_id=utilisateur_id,
-            forage_projet_id=projet_id,
-            date_creation=timezone.now().date(),
-            phase="",  # Comme spécifié
-            operation=target_fields["PLANNED OPERATIONS:"],
-            profondeur=float(target_fields["Depth @ 24h :"]) if target_fields["Depth @ 24h :"] else None,
-            cout=float(target_fields["Daily Cost:"]) if target_fields["Daily Cost:"] else 0,
-            jour_actuel=int(target_fields["Actual Day :"]) if target_fields["Actual Day :"] else 0,
-            jour_planifie=int(target_fields["Planned Day :"]) if target_fields["Planned Day :"] else 0,
-            probleme=probleme,
-            solution=solution,
-            fichier_excel=fichier_excel
-        )
-        
-
-
-
-                # ========== NOUVEAU CODE ==========
-        # Récupération du projet et de sa prévision
-        projet = Rapport.forage_projet_id
-        print("ID du projet depuis le rapport :", projet)
-        prevision = Prevision.objects.get(projet__id=projet)
-        print("Prévision trouvée :", prevision)
-        
-        # Recherche de l'opération correspondante
-        try:
-            operation = Operation.objects.get(
-                prevision=prevision,
-                nom_operation=rapport.operation
-            )
-            
-            # Mise à jour de la phase du rapport
-            rapport.phase = operation.phase
-            rapport.save()
-            
-            # Calcul de la différence de jours
-            diff_jours=diff_jours+1
-            
-            
-            # Mise à jour de l'opération avec les valeurs actuelles
-            operation.cout_operation_actual = rapport.cout
-            operation.temps_operation_actual = diff_jours if diff_jours > 0 else 0
-            operation.save()
-            
-        except Operation.DoesNotExist:
-            # Si l'opération n'est pas trouvée, on laisse les valeurs par défaut
-            pass
-        # ========== FIN NOUVEAU CODE ==========
-        
-        return JsonResponse({
-            "status": "success",
-            "rapport_id": rapport.id,
-            "data": {
-                "phase": rapport.phase,
-                "operation": rapport.operation,
-                "profondeur": rapport.profondeur,
-                "cout": rapport.cout,
-                "jour_actuel": rapport.jour_actuel,
-                "jour_planifie": rapport.jour_planifie
-            }
-        })
-    
-
-        return JsonResponse({
-            "status": "success",
-            "rapport_id": rapport.id,
-            "data": {
-                "phase": rapport.phase,
-                "operation": rapport.operation,
-                "profondeur": rapport.profondeur,
-                "cout": rapport.cout,
-                "jour_actuel": rapport.jour_actuel,
-                "jour_planifie": rapport.jour_planifie
-            }
-        })
-        
-    except Exception as e:
-        return JsonResponse({
-            "status": "error",
-            "error": str(e)
-        }, status=500)    
-    
-
-'''
 
 # recuperer la liste des inginieures
 @csrf_exempt  
@@ -901,6 +773,25 @@ def creer_projet_avec_prevision(request):
             )
             print(f"Projet créé - ID: {projet.id}")
 
+            
+            # Création de la notification pour l'ingénieur assigné
+            if projet.affected_user:
+                # Récupérer les informations du créateur du projet
+                createur = Utilisateur.objects.get(id=required_fields['ingenieur_id'])
+            # Créer le message de notification
+                message = f"Vous avez été assigné au projet '{projet.nom_projet}' par {createur.prenom} {createur.nom}."
+                
+                # Créer la notification
+                Notification.objects.create(
+                    utilisateur=projet.affected_user,
+                    type='projet_assigne',
+                    message=message,
+                    lu=False
+                )
+                print(f"Notification créée pour l'utilisateur {projet.affected_user.email}")
+                
+            
+            
             # 3. Lecture du fichier Excel et stockage en binaire
             print("\n[3/5] Lecture et stockage du fichier Excel...")
             fichier_excel = request.FILES['fichier_excel']
@@ -1903,3 +1794,71 @@ def ajouter_prestataire(request):
     except Exception as e:
         print("Erreur serveur:", e)
         return Response({"error": str(e)}, status=500)
+        
+        ###########################################################
+        
+     
+@csrf_exempt
+def get_notifications(request):
+    if request.method == 'GET':
+        user_id = request.GET.get('user_id')
+        
+        if not user_id:
+            return JsonResponse({'error': 'L\'ID utilisateur est requis'}, status=400)
+        
+        try:
+            # Récupérer les notifications de l'utilisateur
+            notifications = Notification.objects.filter(utilisateur_id=user_id).order_by('-date_creation')
+            
+            # Convertir les notifications en format JSON
+            data = []
+            for notif in notifications:
+                data.append({
+                    'id': notif.id,
+                    'type': notif.type,
+                    'message': notif.message,
+                    'date_creation': notif.date_creation.strftime('%d/%m/%Y %H:%M'),
+                    'lu': notif.lu
+                })
+            
+            return JsonResponse(data, safe=False)
+            
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
+    
+    return JsonResponse({'error': 'Méthode non autorisée'}, status=405)
+
+@csrf_exempt
+def mark_notification_read(request, notification_id):
+    if request.method == 'POST':
+        try:
+            notification = Notification.objects.get(id=notification_id)
+            notification.lu = True
+            notification.save()
+            
+            return JsonResponse({'success': True, 'message': 'Notification marquée comme lue'})
+        except Notification.DoesNotExist:
+            return JsonResponse({'error': 'Notification non trouvée'}, status=404)
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
+    
+    return JsonResponse({'error': 'Méthode non autorisée'}, status=405)
+
+@csrf_exempt
+def get_unread_notifications_count(request):
+    if request.method == 'GET':
+        user_id = request.GET.get('user_id')
+        
+        if not user_id:
+            return JsonResponse({'error': 'L\'ID utilisateur est requis'}, status=400)
+        
+        try:
+            # Compter les notifications non lues de l'utilisateur
+            count = Notification.objects.filter(utilisateur_id=user_id, lu=False).count()
+            
+            return JsonResponse({'count': count})
+            
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
+    
+    return JsonResponse({'error': 'Méthode non autorisée'}, status=405)

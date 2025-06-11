@@ -40,19 +40,25 @@ export default function Pop_Up_1_Projet({ onClose, onSuccess }) {
     formData.append("affected_user", selectedIngenieur);
     formData.append("date_projet", startDate.toISOString().split("T")[0]);
     formData.append("type_puit", typePuit);
+    
     axios
       .post("http://127.0.0.1:8000/api/creer-projet/", formData)
-      .then((response) => {
-        console.log("Projet créé avec succès", response.data);
-        setShowSuccessPopup(true);
-        onSuccess();
+      .then((response) => {       
+         console.log("Projet créé avec succès", response.data);
+         console.log("Avant setShowSuccessPopup - showSuccessPopup:", showSuccessPopup);
+         
+         // Appeler onSuccess SANS fermer le popup pour permettre l'affichage de Pop_Up_2_Projet
+         if (onSuccess) {
+           onSuccess();
+         }
+         
+         // Puis afficher le popup de succès
+         setShowSuccessPopup(true);
       })
       .catch((error) => {
-        console.error(
-          "Erreur lors de la création du projet. Veuillez réessayer.",
-          error
-        );
-        alert("Erreur lors de la création du projet. Veuillez réessayer.");
+          console.error("Erreur Axios : ", error);
+          console.log("Réponse d'erreur complète : ", error.response);
+          alert("Erreur lors de la création du projet. Veuillez réessayer.");
       });
   };
 
@@ -81,8 +87,17 @@ export default function Pop_Up_1_Projet({ onClose, onSuccess }) {
       });
   }, []);
 
+  // Fonction pour gérer la fermeture du popup de succès
+  const handleSuccessPopupClose = () => {
+    setShowSuccessPopup(false);
+    onClose(); // Fermer le popup principal (qui fermera tout le modal dans le parent)
+  };
+
   return (
     <div>
+      {/* Debug: Afficher l'état actuel */}
+      {console.log("Rendu - showSuccessPopup:", showSuccessPopup)}
+      
       {!showSuccessPopup ? (
         <div className="fixed inset-0 bg-gray-900 bg-opacity-50 flex justify-center items-center z-50 p-4">
           <div className="bg-white rounded-lg w-full max-w-2xl max-h-[95vh] flex flex-col">
@@ -229,7 +244,10 @@ export default function Pop_Up_1_Projet({ onClose, onSuccess }) {
           </div>
         </div>
       ) : (
-        <Pop_Up_2_Projet onClose={onClose} />
+        <div>
+          {console.log("Tentative d'affichage du Pop_Up_2_Projet")}
+          <Pop_Up_2_Projet onClose={handleSuccessPopupClose} />
+        </div>
       )}
     </div>
   );
