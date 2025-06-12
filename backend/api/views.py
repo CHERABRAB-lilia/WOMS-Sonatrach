@@ -563,8 +563,7 @@ def import_excel(request):
                 prestataire_instance = Prestataire.objects.get(id_prestataire=int(prestataire_id))
             except (ValueError, Prestataire.DoesNotExist):
                    return JsonResponse({"error": "Prestataire non trouvé ou ID invalide."}, status=400)
-            else:
-                prestataire_instance = None  # Ou gérer comme optionnel selon ton modèle
+        
         # Création de l'objet Rapport avec fichier binaire
         rapport = Rapport(
             utilisateur_id=user_id,
