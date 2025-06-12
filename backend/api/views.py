@@ -785,7 +785,8 @@ def creer_projet_avec_prevision(request):
                     utilisateur=projet.affected_user,
                     type='projet_assigne',
                     message=message,
-                    lu=False
+                    lu=False,
+                    projet_id=projet.id
                 )
                 print(f"Notification créée pour l'utilisateur {projet.affected_user.email}")
                 
@@ -1817,7 +1818,8 @@ def get_notifications(request):
                     'type': notif.type,
                     'message': notif.message,
                     'date_creation': notif.date_creation.strftime('%d/%m/%Y %H:%M'),
-                    'lu': notif.lu
+                    'lu': notif.lu,
+                    'projet_id': notif.projet_id,
                 })
             
             return JsonResponse(data, safe=False)

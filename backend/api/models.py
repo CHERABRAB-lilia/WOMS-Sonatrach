@@ -128,7 +128,8 @@ class Notification(models.Model):
     message = models.TextField()
     date_creation = models.DateTimeField(auto_now_add=True)
     lu = models.BooleanField(default=False)
-    
+    projet = models.ForeignKey( ProjetForage, on_delete=models.CASCADE, null=True, blank=True)
+
     class Meta:
         ordering = ['-date_creation']
         db_table ='NOTIFICATION'
