@@ -71,16 +71,82 @@ export default function Notifications() {
     }
   };
 
-  const formatDate = (dateString) => {
+ const formatDate = (dateString) => {
+  try {
+    // Vérifier si la date est au format Oracle
+    if (dateString && typeof dateString === 'string' && dateString.includes('-') && dateString.includes('.')) {
+      // Format Oracle: "12-JUN-25 01.52.28.517767000 PM"
+      // Conversion des mois anglais vers numérique
+      const monthMap = {
+        'JAN': '01', 'FEB': '02', 'MAR': '03', 'APR': '04',
+        'MAY': '05', 'JUN': '06', 'JUL': '07', 'AUG': '08',
+        'SEP': '09', 'OCT': '10', 'NOV': '11', 'DEC': '12'
+      };
+      
+      // Parser le format Oracle
+      const parts = dateString.split(' ');
+      if (parts.length >= 3) {
+        const datePart = parts[0]; // "12-JUN-25"
+        const timePart = parts[1]; // "01.52.28.517767000"
+        const amPm = parts[2]; // "PM"
+        
+        const [day, monthStr, year] = datePart.split('-');
+        const month = monthMap[monthStr];
+        
+        if (month) {
+          // Construire une année complète (25 -> 2025)
+          const fullYear = year.length === 2 ? `20${year}` : year;
+          
+          // Parser l'heure
+          const timeComponents = timePart.split('.');
+          let hours = parseInt(timeComponents[0]);
+          const minutes = timeComponents[1] || '00';
+          const seconds = timeComponents[2] || '00';
+          
+          // Gérer AM/PM
+          if (amPm === 'PM' && hours !== 12) {
+            hours += 12;
+          } else if (amPm === 'AM' && hours === 12) {
+            hours = 0;
+          }
+          
+          // Créer la date au format ISO
+          const isoString = `${fullYear}-${month}-${day.padStart(2, '0')}T${hours.toString().padStart(2, '0')}:${minutes}:${seconds}`;
+          const date = new Date(isoString);
+          
+          if (!isNaN(date.getTime())) {
+            return date.toLocaleDateString('fr-FR', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            });
+          }
+        }
+      }
+    }
+    
+    // Fallback pour les autres formats
     const date = new Date(dateString);
-    return date.toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
+    if (!isNaN(date.getTime())) {
+      return date.toLocaleDateString('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+    
+    // Si tout échoue, retourner la date originale
+    return dateString;
+    
+  } catch (error) {
+    console.error('Erreur lors du formatage de la date:', error);
+    return dateString; // Retourner la date originale en cas d'erreur
+  }
+};
 
   // Filtrer les notifications selon le filtre actif
   const filteredNotifications = notifications.filter(notification => {
@@ -158,7 +224,7 @@ export default function Notifications() {
                 </div>
                 <div className="flex items-center">
                   <span className="text-sm text-gray-500 mr-4">
-                    {formatDate(notification.created_at)}
+                    {formatDate(notification.date_creation)}
                   </span>
                   {!notification.read && (
                     <button 
