@@ -116,6 +116,7 @@ const fetchPrestataires = async () => {
       formData.append("solution", solution);
       formData.append("prestataire", prestataire); // Ajouter le prestataire aux données
       formData.append("date_creation", selectedDate);
+      console.log("id prestataire ", prestataire);
 
       const response = await axios.post(
         "http://localhost:8000/api/import-excel/",
